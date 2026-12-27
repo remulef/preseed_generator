@@ -1,0 +1,44 @@
+# Serveur statique du générateur de preseed. Aucun traitement côté serveur :
+# il ne fait que livrer les fichiers copiés dans l'image (voir deploy/Dockerfile).
+{
+	admin off                 # pas d'API d'administration
+	persist_config off
+	auto_https off            # TLS assuré par le reverse proxy devant (voir README)
+	servers {
+		timeouts {
+			read_header 5s     # coupe les connexions lentes (slowloris)
+			read_body 5s
+			write 10s
+			idle 30s
+		}
+		max_header_size 8KB
+	}
+}
+
+:8080 {
+	# Uniquement GET et HEAD. Pas de directive request_body : file_server ne lit jamais le corps,
+	# et request_body passe par http.MaxBytesReader, touché par GO-2026-6859 (panique, Go < 1.27.4).
+	@bad not method GET HEAD
+	respond @bad 405
+
+	header {
+		-Server
+		# Le navigateur ne charge que nos fichiers : pas de script en ligne, aucune requête réseau,
+		# pas de formulaire envoyé, pas d'affichage dans une iframe.
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), usb=(), payment=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Resource-Policy same-origin
+		Strict-Transport-Security "max-age=31536000"
+		Cache-Control "no-cache"
+	}
+
+	root * /srv
+	encode zstd gzip
+	file_server           # sans « browse » : pas de liste de fichiers
+	handle_errors {
+		respond "{err.status_code}" {err.status_code}
+	}
+}

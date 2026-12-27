@@ -1,0 +1,9 @@
+ok "LVM sur un volume LUKS" 'lsblk -no TYPE | grep -qx crypt && [ -s /etc/crypttab ]'
+ok "recette sur mesure appliquée (8 LV)" '[ "$(sudo -n lvs --noheadings vg_debian | wc -l)" = 8 ]'
+ok "espace libre dans vg_debian" '[ "$(vg vg_free | cut -d. -f1)" -gt 0 ]'
+for m in /tmp /var/tmp /var/log /var/log/audit /dev/shm; do
+  ok "$m : nodev,nosuid,noexec" "mnt_has $m 'nodev nosuid noexec'"
+done
+for m in /home /var; do ok "$m : nodev,nosuid" "mnt_has $m 'nodev nosuid'"; done
+ok "noexec réellement appliqué sur /tmp" 'printf "#!/bin/sh\n" > /tmp/x && chmod +x /tmp/x && ! /tmp/x'
+exit $F

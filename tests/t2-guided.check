@@ -1,0 +1,2 @@
+ok "la moitié du VG reste libre (40-60 %)" '[ "$(vg vg_free | cut -d. -f1)" -gt $(( $(vg vg_size | cut -d. -f1) * 40 / 100 )) ] && [ "$(vg vg_free | cut -d. -f1)" -lt $(( $(vg vg_size | cut -d. -f1) * 60 / 100 )) ]'
+exit $F

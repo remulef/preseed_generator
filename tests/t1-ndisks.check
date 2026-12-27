@@ -1,0 +1,5 @@
+ok "un seul VG sur 3 PV" '[ "$(vg pv_count)" = 3 ]'
+ok "noms des LV (root, var_log_audit…)" 'sudo -n lvs vg_debian/root vg_debian/var_log_audit'
+ok "espace libre dans vg_debian (> 10 Go)" '[ "$(vg vg_free | cut -d. -f1)" -gt 10000 ]'
+ok "/tmp garde sa taille fixe (< 2,2 Go)" '[ "$(findmnt -bno SIZE /tmp)" -lt 2200000000 ]'
+exit $F

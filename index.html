@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Générateur de preseed Debian 13 (trixie)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="langbox"><label>🌐 <select id="lang"><option value="fr">FRA</option><option value="en">ENG</option></select></label></div>
+<h1>Générateur de preseed Debian 13 (trixie)</h1>
+
+<div class="cols">
+<form id="f">
+  <fieldset>
+    <legend>Langue, clavier, heure</legend>
+    <label>Locale <input type="text" name="locale" value="fr_FR.UTF-8" list="locales"></label>
+    <datalist id="locales"><option>fr_FR.UTF-8</option><option>en_US.UTF-8</option><option>fr_BE.UTF-8</option><option>fr_CH.UTF-8</option><option>de_DE.UTF-8</option></datalist>
+    <label>Clavier (xkb) <input type="text" name="keymap" value="fr" list="keymaps"></label>
+    <datalist id="keymaps"><option>fr</option><option>us</option><option>be</option><option>ch</option><option>de</option></datalist>
+    <label>Fuseau horaire <input type="text" name="timezone" value="Europe/Paris"></label>
+    <label>Serveur NTP (vide = défaut Debian) <input type="text" name="ntp" value=""></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Réseau</legend>
+    <label>Nom d'hôte <input type="text" name="hostname" value="debian"></label>
+    <label>Domaine <input type="text" name="domain" value="lan"></label>
+    <label>Interface <input type="text" name="iface" value="auto" placeholder="auto, ens18, eth0…"></label>
+    <label><input type="radio" name="netmode" value="dhcp" checked> DHCP</label>
+    <label><input type="radio" name="netmode" value="static"> IP fixe</label>
+    <div id="static" class="hidden">
+      <label>Adresse IP <input type="text" name="ip" placeholder="192.168.1.10"></label>
+      <label>Masque <input type="text" name="netmask" value="255.255.255.0"></label>
+      <label>Passerelle <input type="text" name="gateway" placeholder="192.168.1.1"></label>
+      <label>DNS (séparés par des espaces) <input type="text" name="dns" placeholder="192.168.1.1"></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Source des paquets</legend>
+    <label><input type="radio" name="source" value="mirror" checked> Miroir HTTP (Internet ou miroir interne)</label>
+    <label><input type="radio" name="source" value="dvd"> Aucun réseau : DVD/BD complet (airgap)</label>
+    <small id="dvdnote" class="hidden">Démarre sur l'ISO DVD-1 (ou BD) de Debian 13 : tout s'installe depuis le disque,
+      sans miroir ni mises à jour de sécurité. Les paquets supplémentaires doivent être sur le DVD.
+      Pour un réseau isolé avec un miroir interne, choisis plutôt « Miroir HTTP » et mets son adresse.</small>
+    <div id="mirrorbox">
+    <label>Hôte (port possible : apt-cache.lan:3142) <input type="text" name="mirror" value="deb.debian.org"></label>
+    <label>Répertoire <input type="text" name="mirrordir" value="/debian"></label>
+    <label>Proxy (vide = aucun) <input type="text" name="proxy" placeholder="http://proxy:3128/"></label>
+    <label><input type="checkbox" name="nonfreefw" checked> Dépôt non-free-firmware</label>
+    <label><input type="checkbox" name="contrib"> contrib</label>
+    <label><input type="checkbox" name="nonfree"> non-free</label>
+    <label>Miroir de sécurité (vide = security.debian.org) <input type="text" name="sechost" placeholder="security.debian.org"></label>
+    <small>L'installeur ajoute « /debian-security » à cette valeur : pour un miroir interne, mets hôte[:port][/chemin], par ex. apt-cache.lan:3142/security.debian.org ou nexus.lan:8081/repository.</small>
+    </div>
+    <label><input type="checkbox" name="norecommends"> Ne pas installer les paquets recommandés (installation minimale)</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Comptes</legend>
+    <label><input type="checkbox" name="pwcrypted"> Les mots de passe ci-dessous sont déjà chiffrés (hash <code>$6$…</code> ou <code>$y$…</code>)</label>
+    <small>Pour générer un hash : <code>mkpasswd -m yescrypt</code> ou <code>openssl passwd -6</code></small>
+    <button type="button" id="hashpw">🔒 Hacher les mots de passe en SHA-512 ($6$), dans le navigateur</button>
+    <small>Calcul local (WebCrypto) : rien n'est envoyé. yescrypt ($y$), le format par défaut de Debian, se génère avec mkpasswd.</small>
+    <small id="hashmsg"></small>
+    <label><input type="checkbox" name="rootlogin"> Activer le compte root (sinon l'utilisateur obtient sudo)</label>
+    <label id="rootpwl" class="hidden">Mot de passe root <input type="password" name="rootpw"> <small id="rootpwtype"></small></label>
+    <label>Nom complet <input type="text" name="fullname" value="Debian User"></label>
+    <label>Identifiant <input type="text" name="username" value="debian"></label>
+    <label>UID (vide = 1000) <input type="text" name="uid" placeholder="1001"></label>
+    <label>Mot de passe <input type="password" name="userpw"> <small id="userpwtype"></small></label>
+    <label><input type="checkbox" name="nopasswd"> sudo sans mot de passe (NOPASSWD)</label>
+    <label>Clé SSH publique (authorized_keys) <textarea name="sshkey" rows="3" placeholder="ssh-ed25519 AAAA… user@host"></textarea></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Disque</legend>
+    <label><input type="radio" name="diskmode" value="first" checked> Premier disque interne détecté</label>
+    <label><input type="radio" name="diskmode" value="all"> Tous les disques internes détectés (LVM sur n disques)</label>
+    <label><input type="radio" name="diskmode" value="list"> Disques précis</label>
+    <label id="diskl" class="hidden">Disques séparés par des espaces : le premier reçoit /boot, l'EFI et GRUB, les suivants sont ajoutés entiers au groupe LVM
+      <input type="text" name="disk" placeholder="/dev/sda /dev/sdb /dev/sdc"></label>
+    <small id="multinote" class="hidden">⚠ LVM sur plusieurs disques additionne les capacités <b>sans redondance</b> : si un disque meurt, tout le groupe est perdu.</small>
+    <label>Méthode
+      <select name="method">
+        <option value="regular">Partitions classiques</option>
+        <option value="lvm" selected>LVM</option>
+        <option value="crypto">LVM chiffré (LUKS)</option>
+      </select>
+    </label>
+    <label id="cryptpwl" class="hidden">Phrase de passe LUKS <input type="password" name="cryptpw"> <small>La phrase LUKS reste en clair dans le preseed : l'installeur n'en accepte pas de hash, puisqu'elle sert à chiffrer le disque.</small></label>
+    <label id="vgl">Nom du groupe de volumes <input type="text" name="vgname" value="vg_debian"></label>
+    <div id="lvmsize">
+      <label>Espace du groupe LVM utilisé par les volumes
+        <select name="lvmmode">
+          <option value="max">Tout (aucun espace libre)</option>
+          <option value="percent">Un pourcentage</option>
+          <option value="size">Une taille fixe</option>
+        </select>
+      </label>
+      <label id="lvmpctl" class="hidden">Pourcentage utilisé <input type="text" name="lvmpct" value="50" size="4"> %</label>
+      <label id="lvmgbl" class="hidden">Taille utilisée <input type="text" name="lvmgb" value="20" size="6"> Go</label>
+      <small>Le reste du disque reste libre dans le groupe de volumes : <code>lvextend -r -L +5G vg/lv</code> pour agrandir un volume plus tard.</small>
+    </div>
+    <label>Schéma
+      <select name="recipe">
+        <option value="atomic">Tout dans une partition</option>
+        <option value="home">/home séparé</option>
+        <option value="multi">/home, /var, /tmp séparés</option>
+        <option value="custom">Volumes LVM sur mesure (tailles fixes, reste libre)</option>
+      </select>
+    </label>
+    <div id="custom" class="hidden">
+      <p>Modèles :
+        <button type="button" data-preset="packer">packer-home (CIS, tailles fixes)</button>
+        <button type="button" data-preset="cis">CIS extensible</button>
+        <button type="button" data-preset="simple">/ + swap</button>
+      </p>
+      <table>
+        <thead><tr><th>Point de montage</th><th>Taille (Go)</th><th>Prend le reste</th><th></th></tr></thead>
+        <tbody id="lvs"></tbody>
+      </table>
+      <button type="button" id="addlv">+ volume</button>
+      <label><input type="checkbox" name="cismount"> Options de montage durcies (CIS, comme un kickstart RHEL) :
+        nodev/nosuid/noexec sur /tmp, /var/tmp, /var/log, /var/log/audit, /dev/shm ; nodev/nosuid sur /home, /var</label>
+      <p id="lvsum"></p>
+      <small>Un volume à taille fixe n'occupe que sa taille : le reste du disque reste libre dans le groupe
+        (<code>vgs</code>, colonne VFree) pour un <code>lvextend -r -L +5G</code> plus tard.
+        Écris <code>swap</code> comme point de montage pour la swap.</small>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Logiciels</legend>
+    <label><input type="checkbox" name="task" value="standard" checked> Utilitaires standard</label>
+    <label><input type="checkbox" name="task" value="ssh-server" checked> Serveur SSH</label>
+    <label><input type="checkbox" name="task" value="web-server"> Serveur web</label>
+    <label><input type="checkbox" name="task" value="desktop"> Environnement de bureau</label>
+    <label><input type="checkbox" name="task" value="gnome-desktop"> … GNOME</label>
+    <label><input type="checkbox" name="task" value="xfce-desktop"> … Xfce</label>
+    <label><input type="checkbox" name="task" value="kde-desktop"> … KDE Plasma</label>
+    <small>Aucune tâche cochée = tasksel n'est pas lancé (comme packer-home).</small>
+    <label>Paquets supplémentaires <input type="text" name="packages" value="sudo curl vim qemu-guest-agent"></label>
+    <label>Mise à jour pendant l'installation
+      <select name="upgrade">
+        <option value="none">Aucune</option>
+        <option value="safe-upgrade">safe-upgrade</option>
+        <option value="full-upgrade" selected>full-upgrade</option>
+      </select>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Fin d'installation</legend>
+    <label><input type="radio" name="finish" value="reboot" checked> Redémarrer</label>
+    <label><input type="radio" name="finish" value="poweroff"> Éteindre (pratique pour Packer / tests)</label>
+    <label>Commande late_command supplémentaire (exécutée dans l'installeur, système monté sur /target)
+      <textarea name="late" rows="2" placeholder="in-target systemctl enable qemu-guest-agent"></textarea></label>
+  </fieldset>
+</form>
+
+<div>
+  <div id="warnings"></div>
+  <h3>Vérification</h3>
+  <div id="lint"></div>
+  <button id="dl">Télécharger preseed.cfg</button>
+  <button id="copy">Copier</button>
+  <textarea id="out" readonly></textarea>
+
+  <h3>Vérifier un preseed existant</h3>
+  <p>Colle un preseed (ou choisis un fichier) : il est analysé dans ton navigateur, rien n'est envoyé.</p>
+  <input type="file" id="file" accept=".cfg,.txt,.preseed">
+  <textarea id="paste" rows="8" placeholder="d-i debian-installer/locale string fr_FR.UTF-8"></textarea>
+  <div id="lintPaste"></div>
+
+  <h3>Tester dans QEMU</h3>
+  <p>Télécharge le kernel/initrd netboot officiel (vérifiés par SHA256), injecte le preseed dans l'initrd, installe sur un disque virtuel puis démarre le système installé :</p>
+  <pre id="testcmd"></pre>
+  <p>Démarrer à nouveau le système déjà installé (SSH sur le port 2222) : <code>./test-preseed.sh --boot</code></p>
+
+  <h3>Utiliser sur une vraie machine</h3>
+  <pre>python3 -m http.server 8000   # dans le dossier contenant preseed.cfg</pre>
+  <p>Puis, au menu de l'ISO netinst : <em>Advanced options → Automated install</em>, ou touche <kbd>e</kbd> / <kbd>Tab</kbd> et ajouter à la ligne du noyau :</p>
+  <pre id="bootline"></pre>
+  <p class="tip" tabindex="0">ⓘ <u>Injecter le preseed dans une ISO Debian</u> (clé USB, sans serveur HTTP, airgap)
+    <span class="tipbox" role="tooltip">
+      <span class="tipline">Le preseed est ajouté à la fin de l'initrd de l'installeur : il est lu dès le démarrage,
+        sans réseau. Marche avec l'ISO netinst comme avec le DVD. Paquet nécessaire :</span>
+      <code>xorriso</code> (+ <code>cpio</code>, <code>gzip</code>).
+      <span class="tipline">1. Extraire les deux initrd (installeur texte et graphique) :</span>
+      <code class="cmd">xorriso -osirrox on -indev debian-13-amd64-netinst.iso -extract /install.amd/initrd.gz initrd.gz -extract /install.amd/gtk/initrd.gz initrd-gtk.gz
+chmod u+w initrd.gz initrd-gtk.gz</code>
+      <span class="tipline">2. Y ajouter preseed.cfg (dans le dossier courant), sans les décompresser :</span>
+      <code class="cmd">for f in initrd.gz initrd-gtk.gz; do echo preseed.cfg | cpio -H newc -o | gzip >> $f; done</code>
+      <span class="tipline">3. Reconstruire l'ISO en gardant le démarrage BIOS et UEFI d'origine :</span>
+      <code class="cmd">xorriso -indev debian-13-amd64-netinst.iso -outdev debian-13-preseed.iso -map initrd.gz /install.amd/initrd.gz -map initrd-gtk.gz /install.amd/gtk/initrd.gz -boot_image any replay</code>
+      <span class="tipline">4. Écrire sur une clé (vérifie le nom du disque avec lsblk) :</span>
+      <code class="cmd">sudo dd if=debian-13-preseed.iso of=/dev/sdX bs=4M status=progress conv=fsync</code>
+      <span class="tipline">Au menu de démarrage, choisis « Install » ou « Graphical install » dans les 20 secondes
+        (sinon l'installation avec synthèse vocale démarre) : le reste est automatique. md5sum.txt n'est plus à jour,
+        ce qui ne gêne que le test d'intégrité du support (option du menu).</span>
+    </span>
+  </p>
+
+  <h3>Packer (proxmox-iso)</h3>
+  <p>À coller dans la source, avec <code>preseed.cfg</code> à côté du <code>.pkr.hcl</code> :</p>
+  <pre id="packer"></pre>
+</div>
+</div>
+
+<script src="i18n.js"></script>
+<script src="schema.js"></script>
+<script src="lint.js"></script>
+<script src="sha512crypt.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

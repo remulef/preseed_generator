@@ -1,0 +1,6 @@
+ok "aucun accès Internet depuis la VM (airgap réel)" '! timeout 5 getent hosts deb.debian.org && ! timeout 5 bash -c "echo > /dev/tcp/1.1.1.1/443" 2>/dev/null'
+ok "sources APT : uniquement le DVD" '! grep -rhs "^deb http" /etc/apt/sources.list /etc/apt/sources.list.d/ && grep -rqs "cdrom:" /etc/apt/sources.list /etc/apt/sources.list.d/'
+ok "recette sur mesure appliquée (8 LV, dont var_log_audit)" '[ "$(sudo -n lvs --noheadings vg_debian | wc -l)" = 8 ] && sudo -n lvs vg_debian/var_log_audit'
+ok "espace libre dans vg_debian" '[ "$(vg vg_free | cut -d. -f1)" -gt 1000 ]'
+ok "sudo installé depuis le DVD" 'dpkg -s sudo'
+exit $F

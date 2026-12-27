@@ -1,0 +1,9 @@
+# Une PR à chaque nouvelle version de Caddy (deploy/Dockerfile) et des actions GitHub.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule: { interval: daily }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

@@ -1,0 +1,9 @@
+# T8 : les hash du preseed sont écrits tels quels dans /etc/shadow et ouvrent vraiment une session.
+ok "hash root SHA-512 copié tel quel" '[ "$(sudo -n getent shadow root | cut -d: -f2)" = '"'"'$6$o8AJJrtkEULLMQKk$QGXaQqGCG3U4EE/9mUTDHz7SaRkGQ/4GCGTQmNwv.kFwNBGMkq.t0/OzIz75gnvPrL7x8IIIVum.6VHOxzkbu.'"'"' ]'
+ok "hash debian yescrypt copié tel quel" '[ "$(sudo -n getent shadow debian | cut -d: -f2)" = '"'"'$y$j9T$a39M2wqquNLG89u3pGlZy.$e8wH0skVGpeITzGBs.NPOrKLCAbrZ8k7cpey97AoszD'"'"' ]'
+# Vraie authentification PAM : su lit le mot de passe sur un terminal, fourni par script(1).
+# Le délai compte : envoyé avant l'invite « Password: », le mot de passe est perdu et su refuse (testé).
+ok "su root avec « rootpass » (SHA-512)" '(sleep 2; printf "rootpass\n"; sleep 2) | timeout 20 script -qec "su - root -c \"echo SU_OK\"" /dev/null | grep -q SU_OK'
+ok "su debian avec « test » (yescrypt)" '(sleep 2; printf "test\n"; sleep 2) | timeout 20 script -qec "su - debian -c \"echo SU_OK\"" /dev/null | grep -q SU_OK'
+ok "mauvais mot de passe refusé" '! (sleep 2; printf "faux\n"; sleep 4) | timeout 20 script -qec "su - root -c \"echo SU_OK\"" /dev/null | grep -q SU_OK'
+exit $F

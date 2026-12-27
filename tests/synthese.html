@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synthèse des tests — générateur de preseed Debian 13</title>
+<style>
+  :root { --ok:#1a7f37; --ko:#cf222e; --run:#9a6700; --na:#6e7781; --bg:#fff; --fg:#1f2328; --mute:#59636e; --line:#d1d9e0; --soft:#f6f8fa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ok:#3fb950; --ko:#f85149; --run:#d29922; --na:#8b949e; --bg:#0d1117; --fg:#e6edf3; --mute:#9198a1; --line:#30363d; --soft:#161b22; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .sub { color: var(--mute); margin: 0 0 24px; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tile { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .tile b { display: block; font-size: 28px; line-height: 1.1; }
+  .tile span { color: var(--mute); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); font-weight: 600; }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .b { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .ok { color: var(--ok); } .ko { color: var(--ko); } .run { color: var(--run); } .na { color: var(--na); }
+  ul { padding-left: 20px; margin: 6px 0; } li { margin: 3px 0; }
+  .crit { color: var(--mute); font-size: 13px; }
+  .note { border-left: 3px solid var(--line); padding: 4px 12px; color: var(--mute); margin: 12px 0; }
+  .wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Synthèse des tests</h1>
+  <p class="sub">Générateur de preseed Debian 13 (trixie). État au 26/12/2026, après-midi. Les installations tournent dans QEMU/KVM, et chaque système installé est vérifié en SSH.</p>
+
+  <div class="tiles">
+    <div class="tile"><b class="ok">9</b><span>installations réelles validées : T1 à T6, T7 BIOS, T7 UEFI, T8</span></div>
+    <div class="tile"><b class="ok">0</b><span>test en échec</span></div>
+    <div class="tile"><b class="ok">31/31</b><span>contrôles de sécurité du serveur web</span></div>
+    <div class="tile"><b class="ok">13</b><span>défauts trouvés et corrigés grâce aux tests</span></div>
+  </div>
+
+  <h2>Installations réelles (QEMU)</h2>
+  <div class="wrap">
+  <table>
+    <thead><tr><th>Test</th><th>Ce qu'il couvre</th><th>Résultat</th><th>Durée</th><th>Critères vérifiés en SSH</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>T1 n disques</td>
+        <td>LVM sur 3 disques de 16 Go, recette personnalisée, espace libre conservé</td>
+        <td><span class="b ok">réussi (v2)</span></td>
+        <td>23 min</td>
+        <td class="crit">v1 : 3 PV, noms des LV, 17,24 Go libres, /tmp limité à 1,9 Go.<br>Nouvelle recette sans entrée PV installée, puis démarrage arrêté au menu GRUB : une touche parasite y a coupé le compte à rebours. Le système démarre bien (vérifié à part en 18 s). <br><b>v2 : 4/4</b> — un VG sur 3 PV ✔ · noms des LV ✔ · 17,24 Go libres sur 47,51 ✔ · /tmp fixe ✔</td>
+      </tr>
+      <tr>
+        <td>T2 guidé</td>
+        <td>Partitionnement guidé LVM, la moitié du disque laissée libre</td>
+        <td><span class="b ok">réussi (v2)</span></td>
+        <td>23 min</td>
+        <td class="crit">Installation correcte : 9,53 Go libres sur 19,05 (50 %). La vérification a planté sur la virgule décimale de <code>vgs</code> en français. <br><b>v2 : réussi</b> après correction du script.</td>
+      </tr>
+      <tr>
+        <td>T3 LUKS + CIS</td>
+        <td>Chiffrement LUKS, 8 LV, options de montage CIS (noexec, nodev, nosuid)</td>
+        <td><span class="b ok">réussi (v3)</span></td>
+        <td>25 min</td>
+        <td class="crit">v1 : LUKS fonctionnel (phrase tapée, SSH joignable, /dev/shm durci), mais la recette a été écartée au profit d'« atomic ». Cause : le PV est compté en double, voir plus bas. <br>v2 : la recette s'applique (8 LV), LUKS se déverrouille et le système démarre, mais SSH a été refusé côté test (clés de l'agent, voir plus bas). Une inspection par console série montre sshd actif, la clé en place et les options CIS appliquées… sauf <code>noexec</code> sur /tmp, que partman retire. <br><b>v3 : 11/11</b> — LUKS ✔ · 8 LV ✔ · 9,23 Go libres ✔ · /tmp, /var/tmp, /var/log, /var/log/audit, /dev/shm en nodev,nosuid,noexec ✔ · /home et /var en nodev,nosuid ✔ · noexec réellement appliqué sur /tmp ✔</td>
+      </tr>
+      <tr>
+        <td>T4 IP fixe UEFI</td>
+        <td>Démarrage UEFI (OVMF), réseau statique, partitions classiques sans LVM</td>
+        <td><span class="b ok">réussi</span></td>
+        <td>34 min</td>
+        <td class="crit">UEFI ✔ · ESP vfat ✔ · IP 10.0.2.15/24 ✔ · passerelle ✔ · DNS ✔ · /home séparé, sans LVM ✔</td>
+      </tr>
+      <tr>
+        <td>T5 airgap DVD</td>
+        <td>Installation sans réseau depuis le DVD-1</td>
+        <td><span class="b ok">réussi (v3)</span></td>
+        <td>5 min</td>
+        <td class="crit">Aucun accès Internet depuis la VM ✔ · sources APT : uniquement le DVD ✔ · recette sur mesure appliquée (8 LV, dont var_log_audit) ✔ · espace libre dans vg_debian ✔ · sudo installé depuis le DVD ✔. DVD-1 13.8.0 vérifié par SHA256. v1 : initrd en lecture seule ; v2 : question DNS (voir défauts).</td>
+      </tr>
+      <tr>
+        <td>T6 miroir interne</td>
+        <td>Miroir APT interne (apt-cacher-ng) seul chemin réseau de la VM, sécurité comprise</td>
+        <td><span class="b ok">réussi (v3)</span></td>
+        <td>57 / 8 min</td>
+        <td class="crit">Aucun accès direct à Internet ✔ · sources APT uniquement vers le miroir ✔ · dépôt de sécurité via le miroir ✔ · <code>apt-get update</code> par le miroir ✔ · paquets installés ✔ · côté hôte : 349 paquets et l'index de sécurité dans le cache du miroir ✔<br>v1 : bloqué sur la question DNS (défaut du preseed, corrigé). v2 : critère trompé par un lien en commentaire dans sources.list (corrigé). 57 min à froid, 8 min avec le cache.</td>
+      </tr>
+      <tr>
+        <td>T7 ISO (BIOS)</td>
+        <td>Bulle « Injecter le preseed dans une ISO » : commandes lues dans la page, ISO démarrée comme un vrai CD</td>
+        <td><span class="b ok">réussi</span></td>
+        <td>18 min</td>
+        <td class="crit">Preseed lu depuis l'ISO ✔ · 50 % du VG libre ✔ · clé SSH + sudo ✔ · firmware BIOS</td>
+      </tr>
+      <tr>
+        <td>T7 ISO (UEFI)</td>
+        <td>La même ISO démarrée par GRUB en UEFI</td>
+        <td><span class="b ok">réussi</span></td>
+        <td>15 min</td>
+        <td class="crit">Preseed lu depuis l'ISO ✔ · 50 % du VG libre ✔ · clé SSH + sudo ✔ · firmware UEFI</td>
+      </tr>
+      <tr>
+        <td>T8 mots de passe hachés</td>
+        <td>root en SHA-512 (<code>$6$</code>, calculé par le bouton de la page), utilisateur en yescrypt (<code>$y$</code>, <code>mkpasswd</code>)</td>
+        <td><span class="b ok">réussi</span></td>
+        <td>60 min</td>
+        <td class="crit">Hash root copié tel quel dans /etc/shadow ✔ · hash yescrypt copié tel quel ✔ · <code>su root</code> avec le mot de passe ✔ · <code>su debian</code> avec le mot de passe ✔ · mauvais mot de passe refusé ✔</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">À savoir pour LUKS : l'installeur règle argon2id selon la RAM de la machine d'installation (2 Go ici). Le même disque ne s'ouvre pas sur une VM de 768 Mo, car l'ouverture demande environ 900 Mo.</p>
+  <p class="note">Les durées sont gonflées par le réseau de l'hôtel, derrière un VPN. L'installation depuis l'ISO est plus rapide, car le système de base est sur le CD.</p>
+
+  <h2>Contrôles statiques et site</h2>
+  <div class="wrap">
+  <table>
+    <thead><tr><th>Contrôle</th><th>Résultat</th><th>Détail</th></tr></thead>
+    <tbody>
+      <tr><td>Hachage dans la page</td><td><span class="b ok">7/7 identiques à openssl</span></td><td class="crit"><code>sha512crypt.js</code> (WebCrypto, aucune dépendance) comparé à <code>openssl passwd -6</code> : Unicode, sel tronqué à 16 caractères, 1 000 et 10 000 tours, sel aléatoire (<code>tests/sha512crypt-test.js</code>, aussi en CI).</td></tr>
+      <tr><td>Linter des fixtures</td><td><span class="b ok">0 erreur · 0 avertissement</span></td><td class="crit">T1 à T8, en français et en anglais (<code>tools/lint.js --lang en</code>)</td></tr>
+      <tr><td>Serveur web durci</td><td><span class="b ok">30/30</span></td><td class="crit"><code>tests/site-smoke.sh</code> sur l'image <code>FROM scratch</code> : seuls les 7 fichiers répondent, le reste renvoie 404, traversée bloquée, 405 hors GET/HEAD, 431 sur en-tête géant, CSP stricte, pas d'en-tête Server, coupure slowloris en moins de 10 s</td></tr>
+      <tr><td>Navigateur</td><td><span class="b ok">aucune erreur CSP</span></td><td class="crit">Pas de script ni de style inline. Aucune injection HTML depuis les champs du formulaire.</td></tr>
+      <tr><td>Sélecteur FRA/ENG</td><td><span class="b ok">complet</span></td><td class="crit">115 clés traduites, mêmes paramètres <code>{0}</code> des deux côtés, pas de français résiduel en anglais, choix conservé</td></tr>
+      <tr><td>Scripts shell</td><td><span class="b ok">propres</span></td><td class="crit">shellcheck, <code>bash -n</code>, <code>sh -n</code> sur les scripts de critères</td></tr>
+      <tr><td>Workflows CI</td><td><span class="b ok">YAML valide</span></td><td class="crit"><code>ci.yml</code> (lint, image, smoke, GHCR, release airgap) · <code>qemu.yml</code> (T1 à T6, T8 et ISO BIOS/UEFI). Jamais exécutés sur GitHub : le dépôt n'est pas encore publié.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Défauts trouvés par les tests</h2>
+  <div class="wrap">
+  <table>
+    <thead><tr><th>Défaut</th><th>Où</th><th>Correction</th></tr></thead>
+    <tbody>
+      <tr><td>Initrd du DVD en lecture seule</td><td>Script de test</td><td class="crit">Extrait d'une ISO (iso9660), l'initrd est en <code>r--r--r--</code> ; <code>cp</code> garde ce mode et l'ajout du preseed échouait. Copie par <code>cat</code>.</td></tr>
+      <tr><td>DNS demandé en airgap</td><td>Linter + fixture</td><td class="crit">Le linter excusait l'absence de <code>netcfg/get_nameservers</code> quand <code>dhcp_options</code> vaut « Do not configure ». Cette réponse ne sert que si le DHCP échoue : un DHCP sans DNS fait quand même poser la question. Le générateur l'émettait déjà.</td></tr>
+      <tr><td>MD5 accepté sans avertir</td><td>Générateur + linter</td><td class="crit">Un hash <code>$1$</code> (MD5, cassable) passait sans remarque. Le type de hash est maintenant affiché à côté de chaque champ (yescrypt, SHA-512, SHA-256, bcrypt, MD5), avec un avertissement pour MD5 et pour une valeur qui n'est pas un hash. Le linter signale MD5.</td></tr>
+      <tr><td>DNS demandé en DHCP</td><td>Générateur + linter</td><td class="crit">Sur un réseau isolé dont le DHCP ne donne pas de DNS, l'installeur s'arrêtait pour demander les serveurs de noms. En DHCP, le générateur préseede une réponse vide, que l'installeur n'utilise que si le DHCP n'a pas fourni de DNS. Le linter signale son absence.</td></tr>
+      <tr><td>Sécurité hors du miroir interne</td><td>Générateur + linter</td><td class="crit">Avec un miroir interne, la sécurité partait encore sur security.debian.org. Le générateur avertit si le miroir de sécurité est vide et explique que l'installeur y ajoute toujours <code>/debian-security</code> (lu dans apt-setup). Le linter applique la même règle.</td></tr>
+      <tr><td>Le dernier LV avale tout</td><td>Générateur</td><td class="crit">Avec <code>guided_size max</code>, partman donne tout l'espace libre au dernier volume (/tmp a fini à 19 Go). Le générateur fixe maintenant <code>guided_size</code> à la somme des volumes.</td></tr>
+      <tr><td>Recette écartée en silence</td><td>Générateur + linter</td><td class="crit"><code>choose_recipe</code> compte une entrée PV explicite en plus des LV. Si le total dépasse le disque, partman passe à « atomic » sans prévenir. Le générateur n'écrit plus d'entrée PV, et le linter calcule le besoin comme partman et avertit.</td></tr>
+      <tr><td>Synthèse vocale au bout de 20 s</td><td>Bulle ISO</td><td class="crit">Le menu de l'ISO lance l'installation avec synthèse vocale si personne n'appuie sur une touche. La bulle le précise désormais (FR et EN).</td></tr>
+      <tr><td>Virgule décimale française</td><td>Tests</td><td class="crit"><code>vgs</code> écrit <code>9754,00</code> sur un système en français, ce qui cassait le calcul. Les critères forcent <code>LC_ALL=C</code> et tournent chacun dans un sous-shell.</td></tr>
+      <tr><td>Limite d'une heure trop courte</td><td>Tests</td><td class="crit">T1 a été coupé à 88 %. La limite passe à 3 h. Le vrai garde-fou reste la détection d'écran figé.</td></tr>
+      <tr><td>/tmp sans noexec</td><td>Générateur + linter</td><td class="crit"><code>partman-ext3</code> retire volontairement <code>noexec</code> de /tmp en ext3/ext4 (fstab.d/ext3, anciens bugs Debian #249322, #255135, #258117), quoi que dise la recette. En mode CIS, le générateur le remet dans le fstab avec un <code>sed</code> en late_command (testé sur les vraies lignes du fstab). Le linter le signale si rien ne le fait.</td></tr>
+      <tr><td>SSH refusé : trop de clés</td><td>Tests</td><td class="crit">Le client SSH présentait d'abord les 6 clés de l'agent de la session, et sshd coupe au-delà de 6 essais (« Too many authentication failures »). Le test force maintenant <code>IdentitiesOnly=yes</code> et <code>IdentityAgent=none</code>.</td></tr>
+      <tr><td>Compte à rebours GRUB coupé</td><td>Tests</td><td class="crit">Une fenêtre QEMU qui prend le focus reçoit les touches tapées ailleurs. Après une minute sans SSH, le test envoie Entrée, sauf avec LUKS. Les relances se font sans fenêtre.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Reste à faire</h2>
+  <ul>
+    <li>Publication GitHub et hébergement : en attente de ta décision. La CI n'a encore jamais tourné sur GitHub.</li>
+  </ul>
+
+  <h2>Rejouer les tests</h2>
+  <ul>
+    <li>Installations : <code>tests/run.sh</code> (toutes) ou <code>tests/run.sh t3-luks-cis</code>. Ajouter <code>WATCH=1</code> pour voir la fenêtre.</li>
+    <li>Mots de passe hachés : <code>tests/run.sh t8-hashed</code>. Hachage de la page : <code>node tests/sha512crypt-test.js</code>.</li>
+    <li>Miroir interne : <code>tests/run.sh t6-mirror</code> (conteneur apt-cacher-ng, cache dans <code>~/.cache/preseed-test/acng</code>).</li>
+    <li>Bulle ISO (T7) : <code>tests/iso-test.sh debian-13.x.x-amd64-netinst.iso</code>, et <code>UEFI=1</code> pour GRUB.</li>
+    <li>Serveur : <code>tests/site-smoke.sh</code>. Linter : <code>node tools/lint.js fichier.cfg</code>.</li>
+    <li>Journaux et captures : <code>~/.cache/preseed-test/tests/</code>.</li>
+  </ul>
+</main>
+</body>
+</html>

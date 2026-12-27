@@ -1,18 +1,18 @@
-# podman compose -f deploy/compose.yaml up -d --build   (ou docker compose)
+# podman compose -f deploy/compose.yaml up -d --build   (or docker compose)
 services:
   preseed:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
     ports:
-      - "127.0.0.1:8080:8080"   # à exposer derrière le reverse proxy TLS uniquement
-    read_only: true              # système de fichiers en lecture seule
+      - "127.0.0.1:8080:8080"   # expose only behind the TLS reverse proxy
+    read_only: true              # read-only file system
     tmpfs:
       - /tmp:size=1m,noexec,nosuid,nodev
     environment:
       XDG_DATA_HOME: /tmp
       XDG_CONFIG_HOME: /tmp
-    cap_drop: [ALL]              # aucun privilège noyau (port 8080 > 1024)
+    cap_drop: [ALL]              # no kernel privilege (port 8080 > 1024)
     security_opt:
       - no-new-privileges:true
     user: "65534:65534"

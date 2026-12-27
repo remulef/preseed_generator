@@ -1,6 +1,6 @@
-# Miroir APT interne simulé pour le test T6 : apt-cacher-ng, paquet Debian officiel (signé par l'archive).
-# Lancé par tests/run.sh sur 127.0.0.1 seulement. Failles connues : XSS de la page de rapport (CVE-2025-11146/11147),
-# page jamais ouverte ici. Les clients l'utilisent comme un miroir : http://hôte:3142/deb.debian.org/debian
+# Simulated internal APT mirror for test T6: apt-cacher-ng, official Debian package (signed by the archive).
+# Started by tests/run.sh on 127.0.0.1 only. Known flaws: XSS in the report page (CVE-2025-11146/11147),
+# a page never opened here. Clients use it like a mirror: http://host:3142/deb.debian.org/debian
 FROM docker.io/library/debian:trixie
 RUN apt-get update && apt-get install -y --no-install-recommends apt-cacher-ng && rm -rf /var/lib/apt/lists/*
 USER apt-cacher-ng

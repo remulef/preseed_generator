@@ -1,12 +1,12 @@
-# Serveur statique du générateur de preseed. Aucun traitement côté serveur :
-# il ne fait que livrer les fichiers copiés dans l'image (voir deploy/Dockerfile).
+# Static server for the preseed generator. No server-side processing:
+# it only serves the files copied into the image (see deploy/Dockerfile).
 {
-	admin off                 # pas d'API d'administration
+	admin off                 # no admin API
 	persist_config off
-	auto_https off            # TLS assuré par le reverse proxy devant (voir README)
+	auto_https off            # TLS handled by the reverse proxy in front (see README)
 	servers {
 		timeouts {
-			read_header 5s     # coupe les connexions lentes (slowloris)
+			read_header 5s     # cuts slow connections (slowloris)
 			read_body 5s
 			write 10s
 			idle 30s
@@ -16,15 +16,15 @@
 }
 
 :8080 {
-	# Uniquement GET et HEAD. Pas de directive request_body : file_server ne lit jamais le corps,
-	# et request_body passe par http.MaxBytesReader, touché par GO-2026-6859 (panique, Go < 1.27.4).
+	# GET and HEAD only. No request_body directive: file_server never reads the body,
+	# and request_body goes through http.MaxBytesReader, hit by GO-2026-6859 (panic, Go < 1.27.4).
 	@bad not method GET HEAD
 	respond @bad 405
 
 	header {
 		-Server
-		# Le navigateur ne charge que nos fichiers : pas de script en ligne, aucune requête réseau,
-		# pas de formulaire envoyé, pas d'affichage dans une iframe.
+		# The browser loads only our files: no inline script, no network request,
+		# no form submission, no display in an iframe.
 		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
@@ -37,7 +37,7 @@
 
 	root * /srv
 	encode zstd gzip
-	file_server           # sans « browse » : pas de liste de fichiers
+	file_server           # without "browse": no file listing
 	handle_errors {
 		respond "{err.status_code}" {err.status_code}
 	}

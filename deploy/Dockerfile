@@ -1,7 +1,7 @@
-# Image minimale : le binaire Caddy officiel (statique) sur une image vide (scratch).
-# Pas de shell, pas de curl/wget/nc, pas de gestionnaire de paquets : rien à réutiliser
-# même si Caddy était compromis. Seuls les fichiers publics sont copiés (liste explicite).
-# Mettre à jour : changer la version ici, reconstruire avec --pull.
+# Minimal image: the official (static) Caddy binary on an empty image (scratch).
+# No shell, no curl/wget/nc, no package manager: nothing to reuse even if Caddy
+# were compromised. Only the public files are copied (explicit list).
+# To update: change the version here, rebuild with --pull.
 FROM docker.io/library/caddy:2.11.9-alpine AS caddy
 
 FROM scratch

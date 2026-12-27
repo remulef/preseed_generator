@@ -1,4 +1,4 @@
-# Installations réelles dans QEMU (KVM). Longues (~30 min chacune) : à la demande et chaque semaine.
+# Real installs in QEMU (KVM). Slow (~30 min each): on demand and weekly.
 name: qemu
 on:
   workflow_dispatch:
@@ -18,13 +18,13 @@ jobs:
         test: [t1-ndisks, t2-guided, t3-luks-cis, t4-static-uefi, t5-airgap-dvd, t6-mirror, t8-hashed]
     steps:
       - uses: actions/checkout@v4
-      - name: KVM et outils
+      - name: KVM and tools
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf socat cpio libarchive-tools
-      - name: ISO DVD-1 de Debian 13 (test airgap)
+      - name: Debian 13 DVD-1 ISO (air-gapped test)
         if: matrix.test == 't5-airgap-dvd'
         run: |
           base=https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd
@@ -33,9 +33,9 @@ jobs:
           curl -fL --retry 5 -o "$RUNNER_TEMP/$iso" "$base/$iso"
           (cd "$RUNNER_TEMP" && grep " $iso\$" "$GITHUB_WORKSPACE/SHA256SUMS" | sha256sum -c)
           echo "DVD_ISO=$RUNNER_TEMP/$iso" >> "$GITHUB_ENV"
-      - name: Installation et vérifications
+      - name: Install and checks
         run: tests/run.sh ${{ matrix.test }}
-      - name: Journaux et captures (installations)
+      - name: Logs and screenshots (installs)
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -45,8 +45,8 @@ jobs:
             ~/.cache/preseed-test/tests/*/*.png
           if-no-files-found: ignore
 
-  # La bulle « Injecter le preseed dans une ISO » : ses commandes sont lues dans index.html,
-  # exécutées dans un conteneur, puis l'ISO obtenue est démarrée comme un vrai CD (BIOS et UEFI).
+  # The "Inject the preseed into an ISO" tooltip: its commands are read from index.html,
+  # run in a container, then the resulting ISO is booted like a real CD (BIOS and UEFI).
   iso:
     runs-on: ubuntu-latest
     timeout-minutes: 200
@@ -56,13 +56,13 @@ jobs:
         uefi: ['0', '1']
     steps:
       - uses: actions/checkout@v4
-      - name: KVM et outils
+      - name: KVM and tools
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf socat cpio libarchive-tools
-      - name: ISO netinst de Debian 13
+      - name: Debian 13 netinst ISO
         run: |
           base=https://cdimage.debian.org/debian-cd/current/amd64/iso-cd
           curl -fsSL --retry 5 "$base/SHA256SUMS" -o SHA256SUMS
@@ -70,9 +70,9 @@ jobs:
           curl -fL --retry 5 -o "$RUNNER_TEMP/$iso" "$base/$iso"
           (cd "$RUNNER_TEMP" && grep " $iso\$" "$GITHUB_WORKSPACE/SHA256SUMS" | sha256sum -c)
           echo "NETINST=$RUNNER_TEMP/$iso" >> "$GITHUB_ENV"
-      - name: Commandes de la bulle, puis installation depuis l'ISO
+      - name: Tooltip commands, then install from the ISO
         run: UEFI=${{ matrix.uefi }} tests/iso-test.sh "$NETINST"
-      - name: Journaux et captures
+      - name: Logs and screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:

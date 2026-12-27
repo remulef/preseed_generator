@@ -1,9 +1,9 @@
-# T6 : tout passe par le miroir interne 10.0.2.100:3142, rien d'autre n'est joignable.
-# bash obligatoire : /dev/tcp n'existe pas dans dash (le test passerait à tort).
-ok "aucun accès direct à Internet" 'command -v bash && ! timeout 5 bash -c "echo > /dev/tcp/1.1.1.1/443" && ! timeout 5 bash -c "echo > /dev/tcp/151.101.2.132/80"'
-# Seulement les lignes de dépôt (deb, deb-src, URIs: en deb822) : l'installeur écrit aussi des liens de doc en commentaire.
-ok "sources APT : uniquement le miroir interne" 'srcs=$(cat /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null | grep -E "^[[:space:]]*(deb|deb-src|URIs:)[[:space:]]" | grep -oE "https?://[^ ]+" | sort -u); [ -n "$srcs" ] && ! echo "$srcs" | grep -vq "^http://10.0.2.100:3142/"'
-ok "dépôt de sécurité via le miroir" 'grep -rqs "http://10.0.2.100:3142/security.debian.org/debian-security trixie-security" /etc/apt/sources.list /etc/apt/sources.list.d/'
-ok "apt-get update fonctionne par le miroir" 'sudo -n apt-get update -q >/tmp/u.log 2>&1 && ! grep -qE "^(Err|W:)" /tmp/u.log'
-ok "paquets demandés installés depuis le miroir (sudo, curl)" 'dpkg -s sudo curl >/dev/null'
+# T6: everything goes through the internal mirror 10.0.2.100:3142, nothing else is reachable.
+# bash is required: /dev/tcp does not exist in dash (the test would wrongly pass).
+ok "no direct Internet access" 'command -v bash && ! timeout 5 bash -c "echo > /dev/tcp/1.1.1.1/443" && ! timeout 5 bash -c "echo > /dev/tcp/151.101.2.132/80"'
+# Repository lines only (deb, deb-src, URIs: in deb822): the installer also writes doc links in comments.
+ok "APT sources: the internal mirror only" 'srcs=$(cat /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null | grep -E "^[[:space:]]*(deb|deb-src|URIs:)[[:space:]]" | grep -oE "https?://[^ ]+" | sort -u); [ -n "$srcs" ] && ! echo "$srcs" | grep -vq "^http://10.0.2.100:3142/"'
+ok "security repository through the mirror" 'grep -rqs "http://10.0.2.100:3142/security.debian.org/debian-security trixie-security" /etc/apt/sources.list /etc/apt/sources.list.d/'
+ok "apt-get update works through the mirror" 'sudo -n apt-get update -q >/tmp/u.log 2>&1 && ! grep -qE "^(Err|W:)" /tmp/u.log'
+ok "requested packages installed from the mirror (sudo, curl)" 'dpkg -s sudo curl >/dev/null'
 exit $F

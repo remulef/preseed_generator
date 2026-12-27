@@ -1,5 +1,5 @@
-# À chaque push et pull request : validateur, scripts, image du site.
-# Sur main : image publiée sur GHCR. Sur une étiquette v* : release avec les fichiers pour l'airgap.
+# On every push and pull request: validator, scripts, site image.
+# On main: image published to GHCR. On a v* tag: release with the files for air-gapped use.
 name: ci
 on:
   push:
@@ -15,36 +15,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validateur sur les preseeds de référence
+      - name: Validator on the reference preseeds
         run: node tools/lint.js tests/*.cfg
-      - name: Syntaxe et qualité des scripts
+      - name: Script syntax and quality
         run: |
-          bash -n test-preseed.sh tests/run.sh tests/site-smoke.sh
+          bash -n test-preseed.sh tests/run.sh tests/site-smoke.sh tests/iso-test.sh
           for f in tests/*.check; do cat tests/lib.sh "$f" | sh -n; done
-          shellcheck -S warning test-preseed.sh tests/run.sh tests/site-smoke.sh
+          shellcheck -S warning test-preseed.sh tests/run.sh tests/site-smoke.sh tests/iso-test.sh
           node --check app.js && node --check lint.js && node --check i18n.js && node --check sha512crypt.js
-          node tests/sha512crypt-test.js   # hachage de la page identique à openssl passwd -6
-          node tools/lint.js --lang en tests/*.cfg > /dev/null
+          node tests/sha512crypt-test.js   # the page's hashing is identical to openssl passwd -6
+          node tests/i18n-check.js         # every English string has its French translation
+          node tools/lint.js --lang fr tests/*.cfg > /dev/null
 
   image:
     needs: check
     runs-on: ubuntu-latest
     permissions:
-      contents: write      # release (étiquettes v*)
+      contents: write      # release (v* tags)
       packages: write      # ghcr.io
     env:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
-      - name: Construction de l'image
+      - name: Build the image
         run: docker build --pull -t site -f deploy/Dockerfile .
-      - name: Test de fumée (mêmes restrictions qu'en production)
+      - name: Smoke test (same restrictions as in production)
         run: |
           docker run -d --name site -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp:size=1m \
             --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 64m site
           sleep 2
           tests/site-smoke.sh http://127.0.0.1:8080
-      - name: Publication sur GHCR
+      - name: Publish to GHCR
         if: github.event_name == 'push'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
@@ -52,7 +53,7 @@ jobs:
           tag=${GITHUB_REF_NAME//\//-}
           [[ $GITHUB_REF == refs/heads/main ]] && tag=latest
           docker tag site "$image:$tag" && docker push "$image:$tag"
-      - name: Release pour l'airgap
+      - name: Release for air-gapped use
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}

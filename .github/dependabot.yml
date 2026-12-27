@@ -1,4 +1,4 @@
-# Une PR à chaque nouvelle version de Caddy (deploy/Dockerfile) et des actions GitHub.
+# A PR for every new Caddy version (deploy/Dockerfile) and GitHub actions.
 version: 2
 updates:
   - package-ecosystem: docker

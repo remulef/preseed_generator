@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Génère schema.js : toutes les questions debconf de l'installeur Debian.
+"""Generates schema.js: every debconf question of the Debian installer.
 
-Télécharge les udebs de debian-installer depuis le miroir officiel, extrait le
-fichier DEBIAN/templates de chacun et produit un index
-  question -> {t: type, c: [choix] | null, p: paquet}
-utilisé par le validateur de la page (aucune exécution côté serveur).
+Downloads the debian-installer udebs from the official mirror, extracts the
+DEBIAN/templates file of each one and builds an index
+  question -> {t: type, c: [choices] | null, p: package}
+used by the page's validator (no server-side execution).
 
-Usage : python3 -I tools/build-schema.py [suite] [arch]  (défaut : trixie amd64)
+Usage: python3 -I tools/build-schema.py [suite] [arch]  (default: trixie amd64)
 """
 import io
 import json
@@ -23,14 +23,14 @@ ARCH = sys.argv[2] if len(sys.argv) > 2 else "amd64"
 MIRROR = "https://deb.debian.org/debian"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "schema.js")
 
-# Questions préseedables appartenant à des paquets .deb (hors installeur).
+# Preseedable questions owned by .deb packages (outside the installer).
 EXTRA = {
     "tasksel/first": {"t": "multiselect", "c": None, "p": "tasksel", "o": "tasksel"},
     "popularity-contest/participate": {"t": "boolean", "c": None, "p": "popularity-contest", "o": "popularity-contest"},
 }
 
 
-# Questions qui doivent impérativement figurer dans le schéma (contrôle de complétude).
+# Questions that must be in the schema (completeness check).
 SENTINELS = [
     "debian-installer/locale", "keyboard-configuration/xkb-keymap", "netcfg/get_hostname",
     "mirror/country", "mirror/http/hostname", "passwd/username", "time/zone",
@@ -41,8 +41,8 @@ SENTINELS = [
 
 
 def fetch(url):
-    """Télécharge via curl : sur certains réseaux, urllib se fait couper (reset)
-    sur des fichiers que curl récupère sans problème."""
+    """Downloads with curl: on some networks urllib gets reset on files
+    that curl fetches without trouble."""
     return subprocess.run(["curl", "-fsSL", "--retry", "5", "--retry-all-errors", url],
                           check=True, capture_output=True).stdout
 
@@ -57,7 +57,7 @@ def packages():
 
 
 def control_templates(deb):
-    """Lit l'archive ar d'un .udeb et renvoie le contenu de ./templates, ou None."""
+    """Reads the ar archive of a .udeb and returns the content of ./templates, or None."""
     pos = 8  # magie "!<arch>\n"
     while pos < len(deb):
         name = deb[pos:pos + 16].decode().strip().rstrip("/")
@@ -73,7 +73,7 @@ def control_templates(deb):
 
 
 def split_choices(s):
-    """Découpe une liste debconf « a, b\\, c » en respectant les virgules échappées."""
+    """Splits a debconf list "a, b\\, c", honouring escaped commas."""
     out, cur, esc = [], "", False
     for ch in s:
         if esc:
@@ -101,14 +101,14 @@ def parse_templates(text, pkg):
         if not q or not t:
             continue
         raw = f.get("Choices-C") or f.get("Choices")
-        # Les listes calculées à l'exécution (${CHOICES}) ne sont pas vérifiables.
+        # Lists computed at run time (${CHOICES}) cannot be checked.
         choices = split_choices(raw) if raw and "${" not in raw else None
         yield q, {"t": t, "c": choices, "p": pkg}
 
 
 def main():
     pkgs = list(packages())
-    print(f"{len(pkgs)} udebs à analyser", file=sys.stderr)
+    print(f"{len(pkgs)} udebs to scan", file=sys.stderr)
 
     def work(item):
         name, path = item
@@ -126,9 +126,9 @@ def main():
             schema.update(result)
     schema.update(EXTRA)
 
-    # Deuxième source : l'exemple officiel. Certaines questions (ex.
-    # partman-lvm/confirm_nooverwrite) sont créées par le code de partman et
-    # n'existent dans aucun fichier templates, mais sont documentées ici.
+    # Second source: the official example. Some questions (e.g.
+    # partman-lvm/confirm_nooverwrite) are created by partman's code and
+    # exist in no templates file, but are documented there.
     example = fetch(f"https://www.debian.org/releases/{SUITE}/example-preseed.txt").decode()
     documented = 0
     for m in re.finditer(r"^#?\s*(\S+)\s+(\S+/\S+)\s+(string|boolean|select|multiselect|password|note)\b", example, re.M):
@@ -136,15 +136,15 @@ def main():
         if q not in schema:
             schema[q] = {"t": t, "c": None, "p": "example-preseed", "o": owner}
             documented += 1
-    print(f"{documented} questions ajoutées depuis example-preseed.txt", file=sys.stderr)
+    print(f"{documented} questions added from example-preseed.txt", file=sys.stderr)
 
-    # Un schéma troué ferait passer des fautes pour des « questions inconnues » : on refuse.
+    # A schema with holes would pass typos off as "unknown questions": refuse it.
     missing = [q for q in SENTINELS if q not in schema]
     if failed or missing:
-        sys.exit(f"Échec : paquets non lus {failed}, questions clés absentes {missing}")
+        sys.exit(f"Failed: unread packages {failed}, missing key questions {missing}")
 
     with open(OUT, "w") as out:
-        out.write(f"// Généré par tools/build-schema.py ({SUITE}/{ARCH}) — ne pas éditer.\n")
+        out.write(f"// Generated by tools/build-schema.py ({SUITE}/{ARCH}), do not edit.\n")
         out.write("window.PRESEED_SCHEMA = ")
         json.dump({"suite": SUITE, "arch": ARCH, "questions": dict(sorted(schema.items()))},
                   out, ensure_ascii=False, separators=(",", ":"))

@@ -1,4 +1,4 @@
-// Compare sha512crypt.js (hachage de la page) à « openssl passwd -6 » : node tests/sha512crypt-test.js
+// Compares sha512crypt.js (the page's hashing) with "openssl passwd -6": node tests/sha512crypt-test.js
 const { sha512crypt, hashType } = require('../sha512crypt.js');
 const { execFileSync } = require('child_process');
 const ref = (p, s) => execFileSync('openssl', ['passwd', '-6', '-salt', s, '-stdin'], { input: p }).toString().trim();
@@ -14,7 +14,7 @@ const cases = [['test', 'saltsalt', 5000], ['a', 'x', 5000], ['é€ unicode, tr
     console.log(ok ? 'OK  ' : 'DIFF', JSON.stringify(p.slice(0, 16)), r, ok ? '' : `\n  page    ${mine}\n  openssl ${theirs}`);
   }
   const salted = await sha512crypt('x');
-  if (!/^\$6\$[./A-Za-z0-9]{16}\$/.test(salted)) { fail++; console.log('DIFF sel aléatoire', salted); }
-  console.log(fail ? `${fail} écart(s)` : `${cases.length + 1}/${cases.length + 1} identiques à openssl`);
+  if (!/^\$6\$[./A-Za-z0-9]{16}\$/.test(salted)) { fail++; console.log('DIFF random salt', salted); }
+  console.log(fail ? `${fail} mismatch(es)` : `${cases.length + 1}/${cases.length + 1} identical to openssl`);
   process.exit(fail ? 1 : 0);
 })();

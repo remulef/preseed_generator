@@ -1,7 +1,7 @@
-ok "démarré en UEFI" '[ -d /sys/firmware/efi ]'
-ok "partition EFI montée (vfat)" '[ "$(findmnt -no FSTYPE /boot/efi)" = vfat ]'
-ok "IP fixe 10.0.2.15 configurée" 'grep -q "inet static" /etc/network/interfaces && ip -4 addr | grep -q "10.0.2.15/24"'
-ok "passerelle 10.0.2.2" 'ip route | grep -q "default via 10.0.2.2"'
-ok "DNS fonctionnel" 'getent hosts deb.debian.org'
-ok "partitions classiques, /home séparé, pas de LVM" '[ "$(findmnt -no SOURCE /home)" != "$(findmnt -no SOURCE /)" ] && ! lsblk -no TYPE | grep -qx lvm'
+ok "booted with UEFI" '[ -d /sys/firmware/efi ]'
+ok "EFI partition mounted (vfat)" '[ "$(findmnt -no FSTYPE /boot/efi)" = vfat ]'
+ok "static IP 10.0.2.15 configured" 'grep -q "inet static" /etc/network/interfaces && ip -4 addr | grep -q "10.0.2.15/24"'
+ok "gateway 10.0.2.2" 'ip route | grep -q "default via 10.0.2.2"'
+ok "working DNS" 'getent hosts deb.debian.org'
+ok "plain partitions, separate /home, no LVM" '[ "$(findmnt -no SOURCE /home)" != "$(findmnt -no SOURCE /)" ] && ! lsblk -no TYPE | grep -qx lvm'
 exit $F

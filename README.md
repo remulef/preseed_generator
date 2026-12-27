@@ -1,72 +1,67 @@
-Générateur et validateur de preseed pour Debian 13 (trixie). Site 100 % statique :
-rien n'est exécuté côté serveur, le preseed ne quitte jamais le navigateur.
+Preseed generator and validator for Debian 13 (trixie). A 100% static site:
+nothing runs on the server, and the preseed never leaves the browser. The page is in English and French.
 
-- `index.html` : formulaire → preseed en direct, vérifié à chaque modification ; zone pour vérifier un preseed existant
-- `lint.js` : validateur (syntaxe, dictionnaire officiel, réponses indispensables, recette partman)
-- `schema.js` : dictionnaire généré — questions des udebs de l'installeur + example-preseed.txt officiel
-- `tools/build-schema.py` : régénère `schema.js` (à relancer à chaque version de Debian)
-- `test-preseed.sh` : test réel dans QEMU (fenêtre, ou `HEADLESS=1` avec détection de blocage par captures d'écran et vérification SSH)
-- `tests/` : preseeds de référence + `tests/run.sh`, `tests/site-smoke.sh` (serveur) (installe chacun, vérifie disques/LVM/sudo en SSH, bilan OK/ÉCHEC)
-- `tools/lint.js` : le validateur en ligne de commande (`node tools/lint.js preseed.cfg`, code 1 si erreur)
-
-```bash
-python3 -I tools/build-schema.py trixie amd64   # ~2 min, échoue si le dictionnaire est incomplet
-./test-preseed.sh ~/Downloads/preseed.cfg 20G   # installe puis démarre la VM
-DISKS=3 ./test-preseed.sh preseed.cfg 20G     # 3 disques virtuels (LVM sur n disques)
-WATCH=1 tests/run.sh                          # tous les tests, fenêtre QEMU pour suivre (~30 min chacun)
-./test-preseed.sh --boot                        # redémarre la VM installée (ssh -p 2222 user@localhost)
-```
-
-Niveaux du validateur : ❌ erreur = l'installeur va s'arrêter ou la ligne est invalide ;
-⚠ avertissement = douteux mais pas forcément faux (le dictionnaire n'est pas exhaustif) ; ℹ information.
-
-## Mise en ligne
-
-Le serveur ne fait que livrer des fichiers : tout le calcul (génération, validation) se fait
-dans le navigateur, rien n'est envoyé. Fichiers servis (7), et rien d'autre (liste explicite dans
-`deploy/Dockerfile`) : `index.html app.js i18n.js style.css lint.js schema.js test-preseed.sh`.
+- `index.html`: a form that builds the preseed live and checks it on every change, plus a box to check an existing preseed
+- `lint.js`: the validator (syntax, official dictionary, required answers, partman recipe)
+- `schema.js`: the generated dictionary (questions from the installer udebs, plus the official example-preseed.txt)
+- `sha512crypt.js`: SHA-512 crypt (`$6$`) in the browser, to hash passwords without sending them anywhere
+- `i18n.js`: the French translation. English is the source language, written in the code and the HTML
+- `tools/build-schema.py`: regenerates `schema.js` (run it again for each Debian release)
+- `tools/lint.js`: the validator on the command line (`node tools/lint.js [--lang fr] preseed.cfg`, exit code 1 on error)
+- `test-preseed.sh`: a real install in QEMU (with a window, or `HEADLESS=1` with stall detection from screenshots and an SSH check)
+- `tests/`: reference preseeds and the test suite, described in [tests/README.md](tests/README.md)
 
 ```bash
-podman compose -f deploy/compose.yaml up -d --build   # écoute sur 127.0.0.1:8080
+python3 -I tools/build-schema.py trixie amd64   # ~2 min, fails if the dictionary is incomplete
+./test-preseed.sh ~/Downloads/preseed.cfg 20G   # installs, then boots the VM
+DISKS=3 ./test-preseed.sh preseed.cfg 20G       # 3 virtual disks (LVM over n disks)
+WATCH=1 tests/run.sh                            # every test, with a QEMU window to follow (~30 min each)
+./test-preseed.sh --boot                        # boots the installed VM again (ssh -p 2222 user@localhost)
 ```
 
-- Caddy, sans API d'administration, GET/HEAD uniquement (405 sinon), pas de liste de fichiers ;
-  délais courts contre les connexions lentes, en-têtes limités à 8 Ko.
-- CSP stricte : uniquement les scripts et styles du site, aucune requête réseau, pas d'iframe.
-  Ne jamais remettre de `<script>` ou de `style=""` dans le HTML : ils seraient bloqués.
-- Image `scratch` : le seul binaire est Caddy (pas de shell, curl, wget, nc ni apk).
-- Conteneur en lecture seule, utilisateur `nobody`, aucune capability, 64 Mo / 64 processus.
-- Mises à jour : changer la version de Caddy dans `deploy/Dockerfile` et reconstruire (`--pull`).
-- TLS : à terminer sur le reverse proxy devant (Traefik, Caddy, OPNsense…), qui transmet en HTTP
-  vers 127.0.0.1:8080.
+Validator levels: ❌ error = the installer will stop or the line is invalid;
+⚠ warning = doubtful but not necessarily wrong (the dictionary is not exhaustive); ℹ information.
 
-## Airgap
+## Hosting
 
-- **Le site** fonctionne sans Internet : aucune requête externe. Chaque release fournit
-  `preseed-site-vX.tar.gz` (les fichiers, pour n'importe quel serveur web) et
-  `preseed-site-image-vX.tar.gz` (l'image, à charger avec `podman load -i …`), avec `SHA256SUMS`.
-- **Le preseed** : « Source des paquets » → « Aucun réseau : DVD/BD complet » installe tout depuis
-  l'ISO DVD-1 (pas de miroir, pas de mises à jour). Avec un miroir interne (Nexus, Artifactory,
-  apt-cacher-ng…), garde « Miroir HTTP », mets son hôte (port permis) et son répertoire, **et** le miroir
-  de sécurité : l'installeur y ajoute toujours `/debian-security`, donc `apt-cache.lan:3142/security.debian.org`
-  donne `http://apt-cache.lan:3142/security.debian.org/debian-security`. Sans lui, la sécurité part sur Internet.
-- **Le test** :
-  ```bash
-  ISO=debian-13.x.x-amd64-DVD-1.iso AIRGAP=1 ./test-preseed.sh preseed.cfg 40G   # VM coupée d'Internet
-  NETBOOT_DIR=./netboot ./test-preseed.sh preseed.cfg                            # netboot déjà copié, miroir interne
-  DVD_ISO=…/DVD-1.iso tests/run.sh t5-airgap-dvd
-  tests/run.sh t6-mirror        # miroir APT interne : conteneur apt-cacher-ng, VM sans autre accès réseau
-  tests/run.sh t8-hashed        # mots de passe hachés ($6$ de la page, $y$ de mkpasswd) : /etc/shadow + vraie connexion su
-  tests/iso-test.sh debian-13.x.x-amd64-netinst.iso    # teste la bulle « injecter dans une ISO » (UEFI=1 aussi)
-  ```
+The server only serves files: all the work (generation, validation, hashing) happens in the browser
+and nothing is sent. Eight files are served and nothing else (explicit list in `deploy/Dockerfile`):
+`index.html app.js i18n.js style.css lint.js schema.js sha512crypt.js test-preseed.sh`.
+
+```bash
+podman compose -f deploy/compose.yaml up -d --build   # listens on 127.0.0.1:8080
+```
+
+- Caddy, with no admin API, GET/HEAD only (405 otherwise), no file listing;
+  short timeouts against slow connections, headers capped at 8 KB.
+- Strict CSP: only the site's own scripts and styles, no network request, no iframe.
+  Never put a `<script>` or `style=""` back in the HTML: they would be blocked.
+- `scratch` image: the only binary is Caddy (no shell, curl, wget, nc or apk).
+- Read-only container, `nobody` user, no capability, 64 MB / 64 processes.
+- Updates: change the Caddy version in `deploy/Dockerfile` and rebuild (`--pull`).
+- TLS: terminate it on the reverse proxy in front (Traefik, Caddy, OPNsense…), which forwards over HTTP
+  to 127.0.0.1:8080.
+- Password hashing uses WebCrypto, which browsers only offer in a secure context (HTTPS, localhost or a local file).
+
+## Air-gapped use
+
+- **The site** works without Internet: no external request. Each release ships
+  `preseed-site-vX.tar.gz` (the files, for any web server) and
+  `preseed-site-image-vX.tar.gz` (the image, to load with `podman load -i …`), with `SHA256SUMS`.
+- **The preseed**: "Package source" → "No network: full DVD/BD" installs everything from the
+  DVD-1 ISO (no mirror, no updates). With an internal mirror (Nexus, Artifactory, apt-cacher-ng…),
+  keep "HTTP mirror", enter its host (a port is allowed) and directory, **and** the security mirror:
+  the installer always appends `/debian-security`, so `apt-cache.lan:3142/security.debian.org`
+  gives `http://apt-cache.lan:3142/security.debian.org/debian-security`. Without it, security updates go to the Internet.
+- **The tests**: T5 (DVD, no network) and T6 (internal mirror) in [tests/README.md](tests/README.md).
 
 ## CI/CD (GitHub Actions)
 
-- `ci.yml`, à chaque push et PR : validateur sur `tests/*.cfg`, shellcheck, construction de l'image
-  et `tests/site-smoke.sh` (fichiers servis, refus, en-têtes, slowloris). Sur `main` : image publiée
-  sur `ghcr.io/<compte>/<dépôt>:latest`. Sur une étiquette `v*` : release avec les archives airgap.
-- `qemu.yml`, à la demande et chaque lundi : les 5 installations réelles en parallèle (KVM), et la
-  bulle « injecter dans une ISO » (commandes lues dans la page, ISO démarrée en BIOS et en UEFI).
-- `dependabot.yml` : une PR à chaque nouvelle version de Caddy et des actions.
+- `ci.yml`, on every push and PR: validator on `tests/*.cfg`, shellcheck, hashing compared with openssl,
+  translation completeness, image build and `tests/site-smoke.sh` (files served, refusals, headers, slowloris).
+  On `main`: image published to `ghcr.io/<account>/<repo>:latest`. On a `v*` tag: release with the air-gapped archives.
+- `qemu.yml`, on demand and every Monday: the real installs in parallel (KVM), and the
+  "inject into an ISO" tooltip (commands read from the page, ISO booted with BIOS and UEFI).
+- `dependabot.yml`: a PR for every new Caddy version and GitHub actions.
 
-Anciens fichiers (Debian 12) : `form.html`, `preseed.cfg.j2`.
+The repository is also on a private GitLab, where these workflows do not run.

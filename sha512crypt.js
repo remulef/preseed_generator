@@ -1,6 +1,6 @@
-// SHA-512 crypt ($6$), l'algorithme d'Ulrich Drepper utilisé par glibc et libxcrypt.
-// Calculé entièrement dans le navigateur (WebCrypto) : le mot de passe ne quitte jamais la page.
-// Référence : https://www.akkadia.org/drepper/SHA-crypt.txt — vérifié contre « openssl passwd -6 ».
+// SHA-512 crypt ($6$), Ulrich Drepper's algorithm used by glibc and libxcrypt.
+// Computed entirely in the browser (WebCrypto): the password never leaves the page.
+// Reference: https://www.akkadia.org/drepper/SHA-crypt.txt (checked against "openssl passwd -6").
 (function () {
   'use strict';
   const B64 = './0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -14,7 +14,7 @@
     return out;
   };
   const sha512 = async (...parts) => new Uint8Array(await subtle().digest('SHA-512', cat(...parts)));
-  // « len » octets pris en répétant « block » (étapes 11, 16, 20 de la spécification).
+  // "len" bytes taken by repeating "block" (steps 11, 16, 20 of the specification).
   const repeat = (block, len) => {
     const out = new Uint8Array(len);
     for (let i = 0; i < len; i++) out[i] = block[i % block.length];
@@ -24,7 +24,7 @@
   function randomSalt(n = 16) {
     const r = new Uint8Array(n);
     globalThis.crypto.getRandomValues(r);
-    return Array.from(r, b => B64[b & 63]).join('');   // 256 est multiple de 64 : tirage uniforme
+    return Array.from(r, b => B64[b & 63]).join('');   // 256 is a multiple of 64: uniform draw
   }
 
   async function sha512crypt(password, salt = randomSalt(), rounds = 5000) {
@@ -51,7 +51,7 @@
       C = await sha512(...parts);
     }
 
-    // Encodage base64 « crypt » : octets permutés par groupes de trois, poids faible en premier.
+    // "crypt" base64 encoding: bytes permuted in groups of three, least significant first.
     const order = [[0, 21, 42], [22, 43, 1], [44, 2, 23], [3, 24, 45], [25, 46, 4], [47, 5, 26], [6, 27, 48],
       [28, 49, 7], [50, 8, 29], [9, 30, 51], [31, 52, 10], [53, 11, 32], [12, 33, 54], [34, 55, 13],
       [56, 14, 35], [15, 36, 57], [37, 58, 16], [59, 17, 38], [18, 39, 60], [40, 61, 19], [62, 20, 41]];
@@ -64,7 +64,7 @@
     return `$6$${rounds === 5000 ? '' : `rounds=${rounds}$`}${saltStr}$${out}`;
   }
 
-  // Nom de l'algorithme d'après le préfixe crypt(3), et s'il est encore acceptable.
+  // Algorithm name from the crypt(3) prefix, and whether it is still acceptable.
   function hashType(h) {
     const types = [
       [/^\$y\$[./A-Za-z0-9]+\$[./A-Za-z0-9]{1,86}\$[./A-Za-z0-9]{43}$/, 'yescrypt', 'ok'],

@@ -1,21 +1,21 @@
 const f = document.getElementById('f');
-const t = I18N.t;   // traduction (i18n.js)
-// Tout texte venant de l'utilisateur passe par esc() avant innerHTML.
+const t = I18N.t;   // translation (i18n.js)
+// Any text coming from the user goes through esc() before innerHTML.
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Affiche les résultats du validateur dans un conteneur.
+// Shows the validator results in a container.
 function showLint(el, text) {
   if (!text.trim()) { el.innerHTML = ''; return; }
   const res = lintPreseed(text, window.PRESEED_SCHEMA);
   const count = l => res.filter(r => r.level === l).length;
   const icon = { error: '❌', warn: '⚠', info: 'ℹ' };
-  el.innerHTML = `<p><b>${count('error') ? '❌ ' + esc(t('{0} erreur(s)', count('error'))) : '✅ ' + esc(t('Aucune erreur'))}</b>, ` +
-    esc(t('{0} avertissement(s) — dictionnaire Debian {1}, {2} questions', count('warn'), PRESEED_SCHEMA.suite,
+  el.innerHTML = `<p><b>${count('error') ? '❌ ' + esc(t('{0} error(s)', count('error'))) : '✅ ' + esc(t('No errors'))}</b>, ` +
+    esc(t('{0} warning(s), Debian {1} dictionary, {2} questions', count('warn'), PRESEED_SCHEMA.suite,
           Object.keys(PRESEED_SCHEMA.questions).length)) + '</p><ul>' +
-    res.map(r => `<li>${icon[r.level]} ${r.line ? esc(t('ligne {0} : ', r.line)) : ''}${esc(r.msg)}</li>`).join('') + '</ul>';
+    res.map(r => `<li>${icon[r.level]} ${r.line ? esc(t('line {0}: ', r.line)) : ''}${esc(r.msg)}</li>`).join('') + '</ul>';
 }
 
-// Lit tous les champs du formulaire dans un objet simple.
+// Reads every form field into a plain object.
 function values() {
   const v = {};
   for (const el of f.elements) {
@@ -28,17 +28,17 @@ function values() {
     } else if (el.type === 'radio') {
       if (el.checked) v[el.name] = el.value;
     } else {
-      // Une valeur debconf tient sur une seule ligne.
+      // A debconf value fits on a single line.
       v[el.name] = el.value.replace(/\s*\n\s*/g, ' ').trim();
     }
   }
   return v;
 }
 
-// Recettes partman-auto/expert_recipe : "taille_min priorité taille_max fs".
-// La première entrée crée la partition EFI uniquement sur un disque GPT (UEFI).
+// partman-auto/expert_recipe recipes: "min_size priority max_size fs".
+// The first entry creates the EFI partition only on a GPT disk (UEFI).
 const EFI = `538 538 1075 free $iflabel{ gpt } $reusemethod{ } method{ efi } format{ } .`;
-// Modèles de volumes : [point de montage, taille en Go, prend le reste].
+// Volume templates: [mount point, size in GB, takes the rest].
 const PRESETS = {
   packer: [['swap', 0.75], ['/', 4], ['/home', 4], ['/var', 16], ['/var/tmp', 2], ['/var/log', 2], ['/var/log/audit', 1], ['/tmp', 2]],
   cis: [['swap', 1], ['/', 4], ['/home', 2, true], ['/var', 4], ['/var/tmp', 1], ['/var/log', 2], ['/var/log/audit', 1], ['/tmp', 1]],
@@ -71,23 +71,23 @@ function loadPreset(name) {
   render();
 }
 
-// Recette LVM sur mesure : PV sur tout le disque, volumes de taille fixe (min = max)
-// sauf ceux qui « prennent le reste » (max -1). Sans volume extensible, l'espace
-// non attribué reste libre dans le groupe.
-// Options de montage du benchmark CIS (reprises des kickstarts RHEL durcis).
+// Custom LVM recipe: PV on the whole disk, fixed-size volumes (min = max)
+// except those that "take the rest" (max -1). Without a growing volume, the
+// unallocated space stays free in the group.
+// CIS benchmark mount options (taken from hardened RHEL kickstarts).
 const CIS_OPTS = {
   '/tmp': ['nodev', 'nosuid', 'noexec'], '/var/tmp': ['nodev', 'nosuid', 'noexec'],
   '/var/log': ['nodev', 'nosuid', 'noexec'], '/var/log/audit': ['nodev', 'nosuid', 'noexec'],
   '/home': ['nodev', 'nosuid'], '/var': ['nodev', 'nosuid'],
 };
-// Syntaxe partman : « options/nodev{ nodev } », écrit dans /etc/fstab du système installé.
+// partman syntax: "options/nodev{ nodev }", written to /etc/fstab of the installed system.
 const mountOpts = (v, mnt) => v.cismount && CIS_OPTS[mnt]
   ? ' ' + CIS_OPTS[mnt].map(o => `options/${o}{ ${o} }`).join(' ') : '';
 
-// Pas de vg_name{ } ni d'in_vg{ } : partman-auto-lvm range alors tous les PV, y compris
-// ceux des disques supplémentaires, dans le groupe par défaut nommé par
-// partman-auto-lvm/new_vg_name. Avec vg_name{ }, les disques en plus finiraient dans
-// un SECOND groupe (voir auto_lvm_create_vg_map dans partman-auto-lvm).
+// No vg_name{ } nor in_vg{ }: partman-auto-lvm then puts every PV, including those of
+// the extra disks, into the default group named by partman-auto-lvm/new_vg_name.
+// With vg_name{ }, the extra disks would end up in a SECOND group
+// (see auto_lvm_create_vg_map in partman-auto-lvm).
 function customRecipe(v, warn) {
   const vg = v.vgname || 'vg0';
   const rows = readLvs();
@@ -96,10 +96,10 @@ function customRecipe(v, warn) {
   const lvs = [];
   for (const r of rows) {
     if (!r.mount) continue;
-    if (r.mount !== 'swap' && !r.mount.startsWith('/')) { warn.push(t('Volume « {0} » : un point de montage commence par /.', r.mount)); continue; }
-    if (mounts.has(r.mount)) warn.push(t('Point de montage {0} en double.', r.mount));
+    if (r.mount !== 'swap' && !r.mount.startsWith('/')) { warn.push(t('Volume “{0}”: a mount point starts with /.', r.mount)); continue; }
+    if (mounts.has(r.mount)) warn.push(t('Mount point {0} is used twice.', r.mount));
     mounts.add(r.mount);
-    if (!(r.gb > 0)) { warn.push(t('Volume {0} : taille invalide.', r.mount)); continue; }
+    if (!(r.gb > 0)) { warn.push(t('Volume {0}: invalid size.', r.mount)); continue; }
     const mb = Math.round(r.gb * 1024);
     total += mb;
     const size = r.grow ? `${mb} 10000 -1` : `${mb} ${mb} ${mb}`;
@@ -107,17 +107,17 @@ function customRecipe(v, warn) {
       ? `${size} linux-swap $lvmok{ } lv_name{ swap } method{ swap } format{ } .`
       : `${size} ext4 $lvmok{ } lv_name{ ${lvName(r.mount)} } method{ format } format{ } use_filesystem{ } filesystem{ ext4 } mountpoint{ ${r.mount} }${mountOpts(v, r.mount)} .`);
   }
-  if (!mounts.has('/')) warn.push(t('Volumes LVM : il faut un volume monté sur « / ».'));
+  if (!mounts.has('/')) warn.push(t('LVM volumes: one volume must be mounted on “/”.'));
   const grow = rows.some(r => r.grow && r.mount);
   document.getElementById('lvsum').textContent =
-    t('Volumes : {0} Go + /boot 0,5 Go (+ EFI 0,5 Go en UEFI). ', (total / 1024).toFixed(1)) +
-    (grow ? t('Un volume prend le reste : pas d\'espace libre.')
-          : v.diskmode === 'first' ? t('Disque de {0} Go minimum, le reste restera libre dans {1}.', Math.ceil(total / 1024 + 1.5), vg)
-          : t('Disques de {0} Go minimum au total, le reste restera libre dans {1}.', Math.ceil(total / 1024 + 1.5), vg));
-  // Pas d'entrée PV dans la recette : partman-auto-lvm la crée lui-même (add_envelope_single :
-  // somme des volumes sur un disque ; add_envelope : disque entier sinon). Une entrée PV explicite
-  // est comptée EN PLUS des volumes par choose_recipe (min_size), qui écarte alors la recette
-  // pour « disque trop petit » et prend « atomic » sans rien dire (constaté en test LUKS).
+    t('Volumes: {0} GB + /boot 0.5 GB (+ EFI 0.5 GB with UEFI). ', (total / 1024).toFixed(1)) +
+    (grow ? t('One volume takes the rest: no free space.')
+          : v.diskmode === 'first' ? t('Disk of at least {0} GB, the rest stays free in {1}.', Math.ceil(total / 1024 + 1.5), vg)
+          : t('Disks of at least {0} GB in total, the rest stays free in {1}.', Math.ceil(total / 1024 + 1.5), vg));
+  // No PV entry in the recipe: partman-auto-lvm creates it itself (add_envelope_single: sum of
+  // the volumes on one disk; add_envelope: whole disk otherwise). An explicit PV entry is counted
+  // ON TOP of the volumes by choose_recipe (min_size), which then drops the recipe as
+  // "disk too small" and silently falls back to "atomic" (seen in the LUKS test).
   customRecipe.total = total;
   customRecipe.grow = grow;
   return [
@@ -128,26 +128,26 @@ function customRecipe(v, warn) {
   ].join(' \\\n    ');
 }
 
-// Sur mesure : avec guided_size « max », perform_recipe_by_lvm donne au DERNIER volume
-// toutes les extensions libres ($FREEPE), quelle que soit sa taille max (constaté en test :
-// /tmp prévu à 2 Go a pris 19 Go). On demande donc exactement la somme des volumes : le
-// reste du groupe reste libre. Si un volume « prend le reste », max convient.
+// Custom recipe: with guided_size "max", perform_recipe_by_lvm gives the LAST volume every
+// free extent ($FREEPE), whatever its max size (seen in a test: a 2 GB /tmp took 19 GB).
+// So we ask for exactly the sum of the volumes: the rest of the group stays free.
+// If a volume "takes the rest", max is fine.
 function customGuidedSize(v, warn) {
-  customRecipe(v, []);   // calcule le total sans dupliquer les avertissements
+  customRecipe(v, []);   // computes the total without duplicating the warnings
   return customRecipe.grow ? 'max' : `${customRecipe.total} MB`;
 }
 
-// Valeur de partman-auto-lvm/guided_size : « max », « 50% » ou « 20 GB ».
-// Ce qui n'est pas attribué aux volumes reste libre dans le groupe LVM.
+// Value of partman-auto-lvm/guided_size: "max", "50%" or "20 GB".
+// Whatever is not allocated to volumes stays free in the LVM group.
 function lvmGuidedSize(v, warn) {
   if (v.lvmmode === 'percent') {
     const n = parseInt(v.lvmpct, 10);
-    if (!(n > 0 && n <= 100)) { warn.push(t('Pourcentage LVM invalide (1 à 100) : « max » utilisé.')); return 'max'; }
+    if (!(n > 0 && n <= 100)) { warn.push(t('Invalid LVM percentage (1 to 100): using “max”.')); return 'max'; }
     return n === 100 ? 'max' : `${n}%`;
   }
   if (v.lvmmode === 'size') {
     const n = parseFloat(v.lvmgb.replace(',', '.'));
-    if (!(n > 0)) { warn.push(t('Taille LVM invalide : « max » utilisé.')); return 'max'; }
+    if (!(n > 0)) { warn.push(t('Invalid LVM size: using “max”.')); return 'max'; }
     return `${Math.round(n * 1024)} MB`;
   }
   return 'max';
@@ -159,31 +159,31 @@ function generate(v) {
   const d = (key, type, val) => L.push(`d-i ${key} ${type} ${val}`);
   const section = s => L.push('', `### ${s}`);
 
-  L.push(t('# Preseed Debian 13 (trixie) généré le {0}', new Date().toISOString().slice(0, 10)));
+  L.push(t('# Debian 13 (trixie) preseed generated on {0}', new Date().toISOString().slice(0, 10)));
 
-  section(t('Langue et clavier'));
+  section(t('Language and keyboard'));
   d('debian-installer/locale', 'string', v.locale);
   d('keyboard-configuration/xkb-keymap', 'select', v.keymap);
 
-  section(t('Réseau'));
+  section(t('Network'));
   d('netcfg/choose_interface', 'select', v.iface || 'auto');
   d('hw-detect/load_firmware', 'boolean', 'true');
   if (v.netmode === 'static') {
     for (const k of ['ip', 'netmask', 'gateway', 'dns'])
-      if (!v[k]) warn.push(t('IP fixe : le champ « {0} » est vide.', k));
+      if (!v[k]) warn.push(t('Static IP: the “{0}” field is empty.', k));
     d('netcfg/disable_autoconfig', 'boolean', 'true');
     d('netcfg/get_ipaddress', 'string', v.ip);
     d('netcfg/get_netmask', 'string', v.netmask);
     d('netcfg/get_gateway', 'string', v.gateway);
     d('netcfg/get_nameservers', 'string', v.dns);
     d('netcfg/confirm_static', 'boolean', 'true');
-    warn.push(t('IP fixe : dans le test QEMU (réseau user), utilise 10.0.2.15 / 255.255.255.0, passerelle 10.0.2.2, DNS 10.0.2.3.'));
+    warn.push(t('Static IP: in the QEMU test (user network), use 10.0.2.15 / 255.255.255.0, gateway 10.0.2.2, DNS 10.0.2.3.'));
   } else {
-    // DHCP sans option DNS (réseau isolé, QEMU restrict=on) : netcfg demanderait les DNS (testé).
-    // Vide = « aucun » ; sans effet quand le DHCP fournit des DNS, la question n'étant alors pas posée.
+    // DHCP without a DNS option (isolated network, QEMU restrict=on): netcfg would ask for DNS (tested).
+    // Empty = "none"; no effect when DHCP provides DNS, as the question is then not asked.
     d('netcfg/get_nameservers', 'string', '');
   }
-  // get_* = valeur proposée ; hostname = valeur imposée même si le DHCP en fournit une.
+  // get_* = suggested value; hostname = forced value even if DHCP provides one.
   d('netcfg/get_hostname', 'string', v.hostname);
   d('netcfg/get_domain', 'string', v.domain);
   d('netcfg/hostname', 'string', v.hostname);
@@ -191,28 +191,28 @@ function generate(v) {
 
   const dvd = v.source === 'dvd';
   if (dvd) {
-    // Sans serveur DHCP sur un réseau isolé, netcfg poserait une question : on continue sans réseau.
+    // Without a DHCP server on an isolated network, netcfg would ask a question: carry on without network.
     if (v.netmode !== 'static') {
       d('netcfg/dhcp_failed', 'note', '');
       d('netcfg/dhcp_options', 'select', 'Do not configure the network at this time');
     }
   } else {
-    section(t('Miroir'));
+    section(t('Mirror'));
     d('mirror/country', 'string', 'manual');
     d('mirror/http/hostname', 'string', v.mirror);
     d('mirror/http/directory', 'string', v.mirrordir);
     d('mirror/http/proxy', 'string', v.proxy);
     d('mirror/suite', 'string', 'trixie');
-    if (!v.mirror) warn.push(t('Miroir : l\'hôte est vide.'));
-    else if (!/(^|\.)debian\.org(:\d+)?$/.test(v.mirror) && !v.sechost) warn.push(t('Miroir interne sans miroir de sécurité : les mises à jour de sécurité viendront encore de security.debian.org (Internet). Renseigne le miroir de sécurité.'));
+    if (!v.mirror) warn.push(t('Mirror: the host is empty.'));
+    else if (!/(^|\.)debian\.org(:\d+)?$/.test(v.mirror) && !v.sechost) warn.push(t('Internal mirror without a security mirror: security updates will still come from security.debian.org (Internet). Fill in the security mirror.'));
   }
 
-  section(t('Comptes'));
+  section(t('Accounts'));
   const pw = (key, val) => {
     if (v.pwcrypted) {
       const ht = SHA512CRYPT.hashType(val);
-      if (ht.level === 'bad') warn.push(t('« {0} » ne ressemble pas à un hash crypt(3).', key));
-      else if (ht.level === 'weak') warn.push(t('« {0} » est un hash MD5 ($1$) : obsolète et cassable. Préfère yescrypt (mkpasswd -m yescrypt) ou SHA-512.', key));
+      if (ht.level === 'bad') warn.push(t('“{0}” does not look like a crypt(3) hash.', key));
+      else if (ht.level === 'weak') warn.push(t('“{0}” is an MD5 hash ($1$): obsolete and crackable. Prefer yescrypt (mkpasswd -m yescrypt) or SHA-512.', key));
       d(`passwd/${key}-crypted`, 'password', val);
     } else {
       d(`passwd/${key}`, 'password', val);
@@ -221,42 +221,42 @@ function generate(v) {
   };
   if (v.rootlogin) {
     d('passwd/root-login', 'boolean', 'true');
-    if (!v.rootpw) warn.push(t('Mot de passe root vide : l\'installeur s\'arrêtera pour le demander.'));
+    if (!v.rootpw) warn.push(t('Empty root password: the installer will stop to ask for it.'));
     pw('root-password', v.rootpw);
   } else {
     d('passwd/root-login', 'boolean', 'false');
   }
-  if (!v.username) warn.push(t('Identifiant utilisateur vide.'));
-  if (!v.userpw) warn.push(t('Mot de passe utilisateur vide : l\'installeur s\'arrêtera pour le demander.'));
-  else if (!v.pwcrypted) warn.push(t('Mots de passe en clair dans le fichier : préfère un hash si le preseed est servi en HTTP.'));
+  if (!v.username) warn.push(t('Empty username.'));
+  if (!v.userpw) warn.push(t('Empty user password: the installer will stop to ask for it.'));
+  else if (!v.pwcrypted) warn.push(t('Plain-text passwords in the file: prefer a hash if the preseed is served over HTTP.'));
   d('passwd/user-fullname', 'string', v.fullname);
   d('passwd/username', 'string', v.username);
   pw('user-password', v.userpw);
   if (v.uid) {
-    if (!/^\d+$/.test(v.uid)) warn.push(t('UID invalide : un nombre est attendu.'));
+    if (!/^\d+$/.test(v.uid)) warn.push(t('Invalid UID: a number is expected.'));
     d('passwd/user-uid', 'string', v.uid);
   }
   d('passwd/user-default-groups', 'string', 'audio cdrom video sudo');
 
-  section(t('Horloge'));
+  section(t('Clock'));
   d('clock-setup/utc', 'boolean', 'true');
   d('time/zone', 'string', v.timezone);
-  // Airgap sans serveur NTP interne : pas de synchronisation (évite une attente au démarrage).
+  // Air-gapped without an internal NTP server: no sync (avoids a wait at boot).
   d('clock-setup/ntp', 'boolean', String(!dvd || !!v.ntp));
   if (v.ntp) d('clock-setup/ntp-server', 'string', v.ntp);
 
-  section(t('Partitionnement'));
+  section(t('Partitioning'));
   let early = '';
   const disks = v.diskmode === 'list' ? v.disk.split(/[\s,]+/).filter(Boolean) : [];
   const multi = v.diskmode === 'all' || disks.length > 1;
   if (v.diskmode === 'list') {
-    if (!disks.length) warn.push(t('Aucun disque indiqué : l\'installeur demandera lequel utiliser.'));
-    for (const dk of disks) if (!/^\/dev\/\S+$/.test(dk)) warn.push(t('« {0} » ne ressemble pas à un disque (/dev/sda, /dev/nvme0n1…).', dk));
-    if (new Set(disks).size !== disks.length) warn.push(t('Un disque est listé deux fois.'));
+    if (!disks.length) warn.push(t('No disk given: the installer will ask which one to use.'));
+    for (const dk of disks) if (!/^\/dev\/\S+$/.test(dk)) warn.push(t('“{0}” does not look like a disk (/dev/sda, /dev/nvme0n1…).', dk));
+    if (new Set(disks).size !== disks.length) warn.push(t('A disk is listed twice.'));
     if (disks.length) d('partman-auto/disk', 'string', disks.join(' '));
   } else {
-    // Résolu au moment de l'installation : disques non amovibles (exclut la clé USB
-    // d'installation quand elle se déclare amovible), le premier seul ou tous.
+    // Resolved at install time: non-removable disks (leaves out the install USB stick
+    // when it reports itself removable), the first one only or all of them.
     const internal = 'for d in $(list-devices disk); do [ "$(cat /sys/block/${d##*/}/removable)" = 0 ] && echo $d; done';
     early = v.diskmode === 'all'
       ? `debconf-set partman-auto/disk "$(echo $(${internal}))"`
@@ -264,11 +264,11 @@ function generate(v) {
   }
   let method = v.method;
   if (multi && method === 'regular') {
-    warn.push(t('Plusieurs disques demandent LVM (partman ne répartit pas des partitions classiques) : méthode forcée à LVM.'));
+    warn.push(t('Several disks need LVM (partman does not spread plain partitions): method forced to LVM.'));
     method = 'lvm';
   }
   if (v.recipe === 'custom' && method === 'regular') {
-    warn.push(t('Les volumes sur mesure demandent LVM : méthode forcée à LVM.'));
+    warn.push(t('Custom volumes need LVM: method forced to LVM.'));
     method = 'lvm';
   }
   d('partman-auto/method', 'string', method);
@@ -277,19 +277,19 @@ function generate(v) {
     d('partman-md/device_remove_md', 'boolean', 'true');
     d('partman-lvm/confirm', 'boolean', 'true');
     d('partman-lvm/confirm_nooverwrite', 'boolean', 'true');
-    // Nom du groupe par défaut, celui qui reçoit tous les PV (tous les disques).
+    // Name of the default group, the one that gets every PV (all disks).
     d('partman-auto-lvm/new_vg_name', 'string', v.vgname || 'vg0');
-    // En sur mesure, l'espace libre vient des tailles fixes : guided_size reste à max.
+    // In a custom recipe, free space comes from the fixed sizes: guided_size stays at max.
     d('partman-auto-lvm/guided_size', 'string', v.recipe === 'custom' ? customGuidedSize(v, warn) : lvmGuidedSize(v, warn));
   }
   if (method === 'crypto') {
-    if (!v.cryptpw) warn.push(t('Phrase de passe LUKS vide : l\'installeur s\'arrêtera pour la demander.'));
+    if (!v.cryptpw) warn.push(t('Empty LUKS passphrase: the installer will stop to ask for it.'));
     d('partman-crypto/passphrase', 'password', v.cryptpw);
     d('partman-crypto/passphrase-again', 'password', v.cryptpw);
     d('partman-crypto/weak_passphrase', 'boolean', 'true');
-    // Évite l'effacement du disque avec des données aléatoires (très long).
+    // Skips wiping the disk with random data (very slow).
     d('partman-auto-crypto/erase_disks', 'boolean', 'false');
-    warn.push(t('LUKS : la phrase de passe sera demandée à chaque démarrage.'));
+    warn.push(t('LUKS: the passphrase will be asked at every boot.'));
   }
   if (v.recipe === 'custom') {
     L.push('d-i partman-auto/expert_recipe string \\\n    ' + customRecipe(v, warn));
@@ -304,10 +304,10 @@ function generate(v) {
   d('partman-basicfilesystems/no_swap', 'boolean', 'false');
   if (early) d('partman/early_command', 'string', early);
 
-  section(t('APT'));
+  section('APT');
   if (dvd) {
-    // Paquets pris uniquement sur le DVD : pas de miroir, pas de dépôt de sécurité,
-    // et on ne propose pas de lire d'autres disques.
+    // Packages taken from the DVD only: no mirror, no security repository,
+    // and no offer to scan other discs.
     d('apt-setup/use_mirror', 'boolean', 'false');
     d('apt-setup/services-select', 'multiselect', '');
     d('apt-setup/cdrom/set-first', 'boolean', 'false');
@@ -321,33 +321,33 @@ function generate(v) {
   d('apt-setup/non-free', 'boolean', String(v.nonfree));
   d('apt-setup/services-select', 'multiselect', 'security, updates');
   if (v.sechost) d('apt-setup/security_host', 'string', v.sechost);
-  // Écrit APT::Install-Recommends "false" dans le système cible : vaut aussi pour pkgsel.
+  // Writes APT::Install-Recommends "false" in the target system: also applies to pkgsel.
   if (v.norecommends) d('base-installer/install-recommends', 'boolean', 'false');
   d('apt-setup/cdrom/set-first', 'boolean', 'false');
   d('apt-setup/disable-cdrom-entries', 'boolean', 'true');
   }
 
-  section(t('Logiciels'));
+  section(t('Software'));
   const desktops = v.task.filter(k => k.endsWith('-desktop'));
-  if (desktops.length && !v.task.includes('desktop')) warn.push(t('Un bureau est coché sans « Environnement de bureau ».'));
+  if (desktops.length && !v.task.includes('desktop')) warn.push(t('A desktop is ticked without “Desktop environment”.'));
   if (v.task.length) L.push(`tasksel tasksel/first multiselect ${v.task.join(', ')}`);
   else d('pkgsel/run_tasksel', 'boolean', 'false');
   if (v.packages) d('pkgsel/include', 'string', v.packages);
   d('pkgsel/upgrade', 'select', dvd ? 'none' : v.upgrade);
-  if (dvd && v.packages) warn.push(t('Airgap : les paquets supplémentaires doivent être présents sur le DVD, sinon l\'installation échoue.'));
+  if (dvd && v.packages) warn.push(t('Air-gapped: extra packages must be on the DVD, otherwise the install fails.'));
   L.push('popularity-contest popularity-contest/participate boolean false');
 
-  section(t('Chargeur de démarrage'));
+  section(t('Boot loader'));
   d('grub-installer/only_debian', 'boolean', 'true');
   d('grub-installer/with_other_os', 'boolean', 'true');
-  // « default » = premier disque BIOS, ou disque de /boot si c'est le support d'installation.
+  // "default" = first BIOS disk, or the /boot disk if that is the install medium.
   d('grub-installer/bootdev', 'string', disks[0] || 'default');
 
-  section(t('Commandes de fin'));
+  section(t('Late commands'));
   const late = [];
   const home = `/target/home/${v.username}`;
   if (v.sshkey) {
-    if (/'/.test(v.sshkey)) warn.push(t('La clé SSH contient une apostrophe : elle cassera la late_command.'));
+    if (/'/.test(v.sshkey)) warn.push(t('The SSH key contains an apostrophe: it will break the late_command.'));
     late.push(`mkdir -p ${home}/.ssh`,
               `echo '${v.sshkey}' > ${home}/.ssh/authorized_keys`,
               `in-target chown -R ${v.username}:${v.username} /home/${v.username}/.ssh`,
@@ -357,21 +357,21 @@ function generate(v) {
   if (v.nopasswd) {
     late.push(`echo '${v.username} ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/90-${v.username}`,
               `chmod 440 /target/etc/sudoers.d/90-${v.username}`);
-    if (!v.packages.split(/\s+/).includes('sudo') && v.rootlogin) warn.push(t('NOPASSWD avec root activé : ajoute « sudo » aux paquets.'));
+    if (!v.packages.split(/\s+/).includes('sudo') && v.rootlogin) warn.push(t('NOPASSWD with root enabled: add “sudo” to the packages.'));
   }
   if (v.recipe === 'custom' && v.cismount) {
-    // /dev/shm est un tmpfs créé par systemd, hors partitionnement : on l'ajoute à fstab.
+    // /dev/shm is a tmpfs created by systemd, outside partitioning: add it to fstab.
     late.push(`echo 'tmpfs /dev/shm tmpfs defaults,nodev,nosuid,noexec 0 0' >> /target/etc/fstab`);
-    // partman-ext3 retire noexec de /tmp en ext3/ext4 (fstab.d/ext3, bugs Debian #249322 #255135 #258117) : on le remet.
+    // partman-ext3 removes noexec from /tmp on ext3/ext4 (fstab.d/ext3, Debian bugs #249322 #255135 #258117): put it back.
     if (readLvs().some(r => r.mount === '/tmp'))
       late.push(`sed -i -E '/[[:space:]]\\/tmp[[:space:]]+ext[34][[:space:]]/ s/(ext[34][[:space:]]+)([^[:space:]]+)/\\1\\2,noexec/' /target/etc/fstab`);
     const missing = Object.keys(CIS_OPTS).filter(m => !readLvs().some(r => r.mount === m));
-    if (missing.length) warn.push(t('CIS : pas de volume séparé pour {0} — leurs options de montage ne s\'appliquent pas.', missing.join(', ')));
+    if (missing.length) warn.push(t('CIS: no separate volume for {0}, so their mount options do not apply.', missing.join(', ')));
   }
   if (v.late) late.push(v.late);
   if (late.length) L.push('d-i preseed/late_command string \\\n    ' + late.join('; \\\n    '));
 
-  section(t('Fin'));
+  section(t('Finish'));
   d('finish-install/reboot_in_progress', 'note', '');
   if (v.finish === 'poweroff') d('debian-installer/exit/poweroff', 'boolean', 'true');
 
@@ -384,10 +384,10 @@ function render() {
   document.getElementById('mirrorbox').classList.toggle('hidden', v.source === 'dvd');
   document.getElementById('dvdnote').classList.toggle('hidden', v.source !== 'dvd');
   document.getElementById('rootpwl').classList.toggle('hidden', !v.rootlogin);
-  for (const k of ['rootpw', 'userpw']) {   // type de hash affiché à côté du champ
+  for (const k of ['rootpw', 'userpw']) {   // hash type shown next to the field
     const ht = SHA512CRYPT.hashType(v[k] || '');
     document.getElementById(k + 'type').textContent = !v.pwcrypted || !v[k] ? ''
-      : ht.level === 'bad' ? t('⚠ ce n\'est pas un hash crypt(3) valide') : ht.level === 'weak' ? t('⚠ MD5 : obsolète et cassable, utilise yescrypt ou SHA-512') : t('Type détecté : {0}', ht.name);
+      : ht.level === 'bad' ? t('⚠ this is not a valid crypt(3) hash') : ht.level === 'weak' ? t('⚠ MD5: obsolete and crackable, use yescrypt or SHA-512') : t('Detected type: {0}', ht.name);
   }
   document.getElementById('cryptpwl').classList.toggle('hidden', v.method !== 'crypto');
   document.getElementById('lvmsize').classList.toggle('hidden', v.method === 'regular' || v.recipe === 'custom');
@@ -402,15 +402,15 @@ function render() {
   document.getElementById('out').value = text;
   showLint(document.getElementById('lint'), text);
   document.getElementById('warnings').innerHTML = warn.map(w => `<p>⚠ ${esc(w)}</p>`).join('');
-  // Avec une IP fixe, le réseau doit être configuré AVANT de télécharger le preseed :
-  // on répète donc ces réponses sur la ligne du noyau (comme la boot_command de packer-home).
+  // With a static IP, the network must be configured BEFORE downloading the preseed:
+  // so these answers are repeated on the kernel line (like packer-home's boot_command).
   const net = v.netmode === 'static'
     ? [`netcfg/disable_autoconfig=true`, `netcfg/choose_interface=${v.iface || 'auto'}`, `netcfg/get_ipaddress=${v.ip}`,
        `netcfg/get_netmask=${v.netmask}`, `netcfg/get_gateway=${v.gateway}`,
        `netcfg/get_nameservers=${v.dns.split(/\s+/)[0] || ''}`, `netcfg/confirm_static=true`]
     : [];
   document.getElementById('bootline').textContent =
-    [`auto=true priority=critical url=http://${t('IP_DE_TON_PC')}:8000/preseed.cfg`, ...net].join(' ');
+    [`auto=true priority=critical url=http://${t('YOUR_PC_IP')}:8000/preseed.cfg`, ...net].join(' ');
   document.getElementById('packer').textContent =
 `boot_command = [
   "<esc><enter>",
@@ -419,16 +419,16 @@ ${net.map(n => `  "${n} ",`).join('\n')}${net.length ? '\n' : ''}  "<enter>"
 ]
 http_content = {
   "/preseed.cfg" = file("preseed.cfg")
-}` + (v.finish === 'poweroff' ? '\n' + t('# ⚠ « Éteindre » est coché : Packer attend un redémarrage pour se connecter en SSH.') : '');
+}` + (v.finish === 'poweroff' ? '\n' + t('# ⚠ “Power off” is ticked: Packer waits for a reboot to connect over SSH.') : '');
   document.getElementById('testcmd').textContent =
-    `curl -fsSLO ${location.origin}/test-preseed.sh && chmod +x test-preseed.sh   ${t('# lis-le avant de le lancer')}\n` +
+    `curl -fsSLO ${location.origin}/test-preseed.sh && chmod +x test-preseed.sh   ${t('# read it before running it')}\n` +
     (v.source === 'dvd' ? `ISO=debian-13-amd64-DVD-1.iso AIRGAP=1 ./test-preseed.sh ~/Downloads/preseed.cfg 40G`
                         : `./test-preseed.sh ~/Downloads/preseed.cfg 20G`) +
-    (v.diskmode !== 'first' ? '\n' + t('# plusieurs disques :') + ` DISKS=3 ./test-preseed.sh ~/Downloads/preseed.cfg 20G` : '');
+    (v.diskmode !== 'first' ? '\n' + t('# several disks:') + ` DISKS=3 ./test-preseed.sh ~/Downloads/preseed.cfg 20G` : '');
 }
 
 f.addEventListener('input', render);
-// Langue : traduit la page et regénère le preseed et les messages.
+// Language: translates the page and regenerates the preseed and the messages.
 const langSel = document.getElementById('lang');
 langSel.value = I18N.lang();
 langSel.addEventListener('change', () => I18N.setLang(langSel.value));
@@ -450,8 +450,8 @@ document.getElementById('dl').onclick = () => {
   a.click();
   URL.revokeObjectURL(a.href);
 };
-// Hachage SHA-512 ($6$) local : remplace les mots de passe en clair par leur hash.
-let hashMsg = null;   // [clé, arguments] : retraduit au changement de langue
+// Local SHA-512 ($6$) hashing: replaces plain-text passwords with their hash.
+let hashMsg = null;   // [key, arguments]: translated again on language change
 const showHashMsg = () => { document.getElementById('hashmsg').textContent = hashMsg ? t(...hashMsg) : ''; };
 document.addEventListener('langchange', showHashMsg);
 document.getElementById('hashpw').onclick = async () => {
@@ -465,9 +465,9 @@ document.getElementById('hashpw').onclick = async () => {
       n++;
     }
     if (n) f.elements.pwcrypted.checked = true;
-    hashMsg = [n ? 'Mots de passe remplacés par leur hash SHA-512 : le texte en clair n\'est plus dans la page.' : 'Rien à hacher : champs vides ou déjà hachés.'];
+    hashMsg = [n ? 'Passwords replaced by their SHA-512 hash: the plain text is no longer in the page.' : 'Nothing to hash: fields are empty or already hashed.'];
   } catch (e) {
-    hashMsg = ['Hachage impossible ici : {0}', e.message];
+    hashMsg = ['Hashing not possible here: {0}', e.message];
   }
   showHashMsg();
   render();

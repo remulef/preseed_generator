@@ -17,7 +17,7 @@ jobs:
       matrix:
         test: [t1-ndisks, t2-guided, t3-luks-cis, t4-static-uefi, t5-airgap-dvd, t6-mirror, t8-hashed]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: KVM and tools
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -55,7 +55,7 @@ jobs:
       matrix:
         uefi: ['0', '1']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: KVM and tools
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules

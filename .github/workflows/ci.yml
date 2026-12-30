@@ -85,7 +85,7 @@ jobs:
         run: |
           mkdir site
           cp index.html app.js i18n.js style.css lint.js schema.js packages.js sha512crypt.js test-preseed.sh site/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deploy

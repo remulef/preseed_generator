@@ -14,7 +14,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validator on the reference preseeds
         run: node tools/lint.js tests/*.cfg
       - name: Script syntax and quality
@@ -36,7 +36,7 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the image
         run: docker build --pull -t site -f deploy/Dockerfile .
       - name: Smoke test (same restrictions as in production)
@@ -80,7 +80,7 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Same nine files as the image
         run: |
           mkdir site

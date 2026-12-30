@@ -1,5 +1,5 @@
 # On every push and pull request: validator, scripts, site image.
-# On main: image published to GHCR. On a v* tag: release with the files for air-gapped use.
+# On main: image published to GHCR and site deployed to GitHub Pages. On a v* tag: release with the files for air-gapped use.
 name: ci
 on:
   push:
@@ -60,8 +60,34 @@ jobs:
         run: |
           v=$GITHUB_REF_NAME
           mkdir -p dist/preseed-site-$v
-          cp index.html app.js i18n.js style.css lint.js schema.js sha512crypt.js test-preseed.sh dist/preseed-site-$v/
+          cp index.html app.js i18n.js style.css lint.js schema.js packages.js sha512crypt.js test-preseed.sh dist/preseed-site-$v/
           tar -C dist -czf dist/preseed-site-$v.tar.gz preseed-site-$v
           docker save site | gzip > dist/preseed-site-image-$v.tar.gz
           (cd dist && sha256sum preseed-site-*.tar.gz > SHA256SUMS)
           gh release create "$v" dist/preseed-site-*.tar.gz dist/SHA256SUMS --generate-notes
+
+  pages:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write         # deploy
+      id-token: write      # proves the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Same nine files as the image
+        run: |
+          mkdir site
+          cp index.html app.js i18n.js style.css lint.js schema.js packages.js sha512crypt.js test-preseed.sh site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+

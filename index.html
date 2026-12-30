@@ -2,73 +2,104 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Same policy as deploy/Caddyfile, for hosts that cannot set headers (GitHub Pages).
+     frame-ancestors is ignored in a meta tag: only the Caddy header blocks iframes. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Debian 13 (trixie) preseed generator</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="langbox"><label>🌐 <select id="lang"><option value="fr">FRA</option><option value="en">ENG</option></select></label></div>
+<div id="langbox"><label><select id="lang" aria-label="Language / Langue"><option value="fr">FRA</option><option value="en">ENG</option></select></label></div>
 <h1>Debian 13 (trixie) preseed generator</h1>
+<p id="intro">Fill in the form: the preseed is written alongside and checked as you type. <a href="#checkexisting" id="tocheck">Already have a preseed? Check it.</a></p>
+<div id="modebar">
+  <label><input type="radio" name="uimode" value="basic" checked> Basic</label>
+  <label><input type="radio" name="uimode" value="advanced"> Advanced</label>
+  <button type="button" id="reset">Reset the form</button>
+  <small id="advchanged"></small>
+  <small id="restored" class="hidden">Form restored from your last visit. Passwords, hashes and the LUKS passphrase are never stored: type them again.</small>
+</div>
 
 <div class="cols">
 <form id="f">
   <fieldset>
     <legend>Language, keyboard, time</legend>
-    <label>Locale <input type="text" name="locale" value="fr_FR.UTF-8" list="locales"></label>
-    <datalist id="locales"><option>fr_FR.UTF-8</option><option>en_US.UTF-8</option><option>fr_BE.UTF-8</option><option>fr_CH.UTF-8</option><option>de_DE.UTF-8</option></datalist>
-    <label>Keyboard (xkb) <input type="text" name="keymap" value="fr" list="keymaps"></label>
-    <datalist id="keymaps"><option>fr</option><option>us</option><option>be</option><option>ch</option><option>de</option></datalist>
-    <label>Time zone <input type="text" name="timezone" value="Europe/Paris"></label>
-    <label>NTP server (empty = Debian default) <input type="text" name="ntp" value=""></label>
+    <div class="row">
+      <label>Language and country (locale) <select name="locale" id="locale"></select></label>
+      <label>Keyboard <select name="keymap" id="keymap"></select></label>
+    </div>
+    <label>Time zone <select name="timezone" id="timezone"></select></label>
+    <small>The lists are the installer's own: picking a locale also suggests its keyboard and time zone.</small>
+    <div class="adv">
+      <span class="fieldname">Extra locales (generated alongside the main one)</span>
+      <div class="chips" id="extralocchips"></div>
+      <input type="hidden" name="extralocales" value="">
+    </div>
+    <label class="adv">NTP server (empty = Debian default) <input type="text" name="ntp" value=""></label>
   </fieldset>
 
   <fieldset>
     <legend>Network</legend>
     <label>Hostname <input type="text" name="hostname" value="debian"></label>
     <label>Domain <input type="text" name="domain" value="lan"></label>
-    <label>Interface <input type="text" name="iface" value="auto" placeholder="auto, ens18, eth0…"></label>
+    <label class="adv">Interface <input type="text" name="iface" value="auto" placeholder="auto, ens18, eth0…"></label>
     <label><input type="radio" name="netmode" value="dhcp" checked> DHCP</label>
     <label><input type="radio" name="netmode" value="static"> Static IP</label>
     <div id="static" class="hidden">
       <label>IP address <input type="text" name="ip" placeholder="192.168.1.10"></label>
       <label>Netmask <input type="text" name="netmask" value="255.255.255.0"></label>
       <label>Gateway <input type="text" name="gateway" placeholder="192.168.1.1"></label>
-      <label>DNS (space-separated) <input type="text" name="dns" placeholder="192.168.1.1"></label>
+      <label>DNS (separated by spaces or commas) <input type="text" name="dns" placeholder="192.168.1.1"></label>
     </div>
   </fieldset>
 
   <fieldset>
     <legend>Package source</legend>
-    <label><input type="radio" name="source" value="mirror" checked> HTTP mirror (Internet or internal mirror)</label>
-    <label><input type="radio" name="source" value="dvd"> No network: full DVD/BD (air-gapped)</label>
-    <small id="dvdnote" class="hidden">Boot the Debian 13 DVD-1 (or BD) ISO: everything is installed from the disc, with no mirror and no security updates. Extra packages must be on the DVD. For an isolated network with an internal mirror, pick “HTTP mirror” instead and enter its address.</small>
+    <label><input type="radio" name="source" value="mirror" checked> Internet mirror</label>
+    <label><input type="radio" name="source" value="offline"> Internal mirror, no Internet access (air-gapped network)</label>
+    <label><input type="radio" name="source" value="dvd"> No network at all: full DVD/BD</label>
+    <small id="offlinenote" class="hidden">Nothing is fetched from the Internet: packages and security updates come from your mirror (apt-cacher-ng, Nexus, aptly, a debmirror copy…), and the clock is not synced unless you give an internal NTP server.</small>
+    <small id="dvdnote" class="hidden">Boot the Debian 13 DVD-1 (or BD) ISO: everything is installed from the disc, with no mirror and no security updates. Extra packages must be on the DVD.</small>
     <div id="mirrorbox">
-    <label>Host (port allowed: apt-cache.lan:3142) <input type="text" name="mirror" value="deb.debian.org"></label>
-    <label>Directory <input type="text" name="mirrordir" value="/debian"></label>
+    <label id="mirrorpickl">Mirror <select id="mirrorpick"></select></label>
+    <label id="mirrorl">Mirror host (optionally followed by :port) <input type="text" name="mirror" value="deb.debian.org" placeholder="apt-cache.lan:3142"></label>
+    <label id="mirrordirl">Directory <input type="text" name="mirrordir" value="/debian"></label>
+    <div class="adv">
     <label>Proxy (empty = none) <input type="text" name="proxy" placeholder="http://proxy:3128/"></label>
     <label><input type="checkbox" name="nonfreefw" checked> non-free-firmware repository</label>
     <label><input type="checkbox" name="contrib"> contrib</label>
     <label><input type="checkbox" name="nonfree"> non-free</label>
-    <label>Security mirror (empty = security.debian.org) <input type="text" name="sechost" placeholder="security.debian.org"></label>
+    </div>
+    <div id="secbox">
+    <label>Security mirror <input type="text" name="sechost" placeholder="apt-cache.lan:3142/security.debian.org"> <small id="secempty"></small></label>
     <small>The installer appends “/debian-security” to this value: for an internal mirror, use host[:port][/path], e.g. apt-cache.lan:3142/security.debian.org or nexus.lan:8081/repository.</small>
     </div>
-    <label><input type="checkbox" name="norecommends"> Don't install recommended packages (minimal install)</label>
+    </div>
+    <label class="adv"><input type="checkbox" name="norecommends"> Don't install recommended packages (minimal install)</label>
   </fieldset>
 
   <fieldset>
     <legend>Accounts</legend>
-    <label><input type="checkbox" name="pwcrypted"> The passwords below are already hashed ( <code>$6$…</code> or <code>$y$…</code>)</label>
-    <small>To generate a hash: <code>mkpasswd -m yescrypt</code> or <code>openssl passwd -6</code></small>
-    <button type="button" id="hashpw">🔒 Hash the passwords with SHA-512 ($6$), in the browser</button>
-    <small>Computed locally (WebCrypto): nothing is sent. yescrypt ($y$), Debian's default format, is generated with mkpasswd.</small>
-    <small id="hashmsg"></small>
+    <div class="row">
+      <label>Username <input type="text" name="username" value="debian"></label>
+      <label>Full name <input type="text" name="fullname" value="Debian User"></label>
+    </div>
+    <div class="row">
+      <label>Password <span class="pwrow"><input type="password" name="userpw"><button type="button" data-hash="user">Hash</button></span></label>
+      <label>Hashed password <input type="text" name="userhash" class="mono" placeholder="$6$… / $y$…"> <small id="userhashtype"></small></label>
+    </div>
+    <label class="adv">UID (empty = 1000) <input type="text" name="uid" placeholder="1000"></label>
     <label><input type="checkbox" name="rootlogin"> Enable the root account (otherwise the user gets sudo)</label>
-    <label id="rootpwl" class="hidden">Root password <input type="password" name="rootpw"> <small id="rootpwtype"></small></label>
-    <label>Full name <input type="text" name="fullname" value="Debian User"></label>
-    <label>Username <input type="text" name="username" value="debian"></label>
-    <label>UID (empty = 1000) <input type="text" name="uid" placeholder="1001"></label>
-    <label>Password <input type="password" name="userpw"> <small id="userpwtype"></small></label>
-    <label><input type="checkbox" name="nopasswd"> Passwordless sudo (NOPASSWD)</label>
+    <div class="row hidden" id="rootrow">
+      <label>Root password <span class="pwrow"><input type="password" name="rootpw"><button type="button" data-hash="root">Hash</button></span></label>
+      <label>Root hashed password <input type="text" name="roothash" class="mono" placeholder="$6$… / $y$…"> <small id="roothashtype"></small></label>
+    </div>
+    <small id="hashmsg"></small>
+    <label class="adv"><input type="checkbox" name="nopasswd"> Passwordless sudo (NOPASSWD)</label>
     <label>SSH public key (authorized_keys) <textarea name="sshkey" rows="3" placeholder="ssh-ed25519 AAAA… user@host"></textarea></label>
+    <label class="adv"><input type="checkbox" name="sshharden"> SSH: keys only (no password login, no root login)</label>
   </fieldset>
 
   <fieldset>
@@ -78,7 +109,7 @@
     <label><input type="radio" name="diskmode" value="list"> Specific disks</label>
     <label id="diskl" class="hidden">Space-separated disks: the first one gets /boot, EFI and GRUB, the others are added whole to the LVM group
       <input type="text" name="disk" placeholder="/dev/sda /dev/sdb /dev/sdc"></label>
-    <small id="multinote" class="hidden">⚠ LVM across several disks adds up their capacity <b>with no redundancy</b> : if one disk dies, the whole group is lost.</small>
+    <small id="multinote" class="hidden">LVM across several disks adds up their capacity <b>with no redundancy</b> : if one disk dies, the whole group is lost.</small>
     <label>Method
       <select name="method">
         <option value="regular">Plain partitions</option>
@@ -87,8 +118,8 @@
       </select>
     </label>
     <label id="cryptpwl" class="hidden">LUKS passphrase <input type="password" name="cryptpw"> <small>The LUKS passphrase stays in clear text in the preseed: the installer accepts no hash for it, since it encrypts the disk.</small></label>
-    <label id="vgl">Volume group name <input type="text" name="vgname" value="vg_debian"></label>
-    <div id="lvmsize">
+    <label id="vgl" class="adv">Volume group name <input type="text" name="vgname" value="vg_debian"></label>
+    <div id="lvmsize" class="adv">
       <label>LVM group space used by the volumes
         <select name="lvmmode">
           <option value="max">All (no free space)</option>
@@ -98,7 +129,7 @@
       </label>
       <label id="lvmpctl" class="hidden">Percentage used <input type="text" name="lvmpct" value="50" size="4"> %</label>
       <label id="lvmgbl" class="hidden">Size used <input type="text" name="lvmgb" value="20" size="6"> GB</label>
-      <small>The rest of the disk stays free in the volume group: <code>lvextend -r -L +5G vg/lv</code> to grow a volume later.</small>
+      <small id="lvmfree">The rest of the disk stays free in the volume group: <code>lvextend -r -L +5G vg/lv</code> to grow a volume later.</small>
     </div>
     <label>Layout
       <select name="recipe">
@@ -110,7 +141,7 @@
     </label>
     <div id="custom" class="hidden">
       <p>Templates:
-        <button type="button" data-preset="packer">packer-home (CIS, fixed sizes)</button>
+        <button type="button" data-preset="packer">CIS, fixed sizes</button>
         <button type="button" data-preset="cis">CIS, growable</button>
         <button type="button" data-preset="simple">/ + swap</button>
       </p>
@@ -134,9 +165,12 @@
     <label><input type="checkbox" name="task" value="gnome-desktop"> … GNOME</label>
     <label><input type="checkbox" name="task" value="xfce-desktop"> … Xfce</label>
     <label><input type="checkbox" name="task" value="kde-desktop"> … KDE Plasma</label>
-    <small>No task ticked = tasksel is not run (like packer-home).</small>
-    <label>Extra packages <input type="text" name="packages" value="sudo curl vim qemu-guest-agent"></label>
-    <label>Upgrade during install
+    <small>No task ticked = tasksel is not run (minimal system).</small>
+    <span class="fieldname">Extra packages</span>
+    <div class="chips" id="pkgchips"></div>
+    <input type="hidden" name="packages" value="sudo curl vim">
+    <div id="pkgsuggest"></div>
+    <label class="adv">Upgrade during install
       <select name="upgrade">
         <option value="none">None</option>
         <option value="safe-upgrade">safe-upgrade</option>
@@ -148,25 +182,27 @@
   <fieldset>
     <legend>End of install</legend>
     <label><input type="radio" name="finish" value="reboot" checked> Reboot</label>
-    <label><input type="radio" name="finish" value="poweroff"> Power off (handy for Packer / tests)</label>
-    <label>Extra late_command (runs in the installer, system mounted on /target)
-      <textarea name="late" rows="2" placeholder="in-target systemctl enable qemu-guest-agent"></textarea></label>
+    <label><input type="radio" name="finish" value="poweroff"> Power off (QEMU tests; Packer needs Reboot)</label>
+    <label class="adv">Extra late_command (runs in the installer, system mounted on /target)
+      <textarea name="late" rows="2" placeholder="in-target systemctl enable ssh"></textarea></label>
   </fieldset>
 </form>
 
 <div>
-  <div id="warnings"></div>
   <h3>Check</h3>
   <div id="lint"></div>
   <button id="dl">Download preseed.cfg</button>
-  <button id="copy">Copy</button>
-  <textarea id="out" readonly></textarea>
+  <button id="copy">Copy</button> <small id="copymsg"></small>
+  <label class="inline"><input type="checkbox" id="wrap"> Wrap long lines</label>
+  <div class="numbered"><pre class="gutter" aria-hidden="true"></pre><textarea id="out" readonly wrap="off" spellcheck="false" aria-label="Generated preseed" data-i18n-aria></textarea></div>
 
-  <h3>Check an existing preseed</h3>
+  <details id="checkexisting">
+  <summary><h3>Check an existing preseed</h3></summary>
   <p>Paste a preseed (or pick a file): it is checked in your browser, nothing is sent.</p>
-  <input type="file" id="file" accept=".cfg,.txt,.preseed">
-  <textarea id="paste" rows="8" placeholder="d-i debian-installer/locale string fr_FR.UTF-8"></textarea>
+  <label class="filebtn">Open a file…<input type="file" id="file" accept=".cfg,.txt,.preseed"></label>
+  <div class="numbered"><pre class="gutter" aria-hidden="true"></pre><textarea id="paste" rows="8" wrap="off" spellcheck="false" aria-label="Preseed to check" data-i18n-aria placeholder="d-i debian-installer/locale string fr_FR.UTF-8"></textarea></div>
   <div id="lintPaste"></div>
+  </details>
 
   <h3>Test in QEMU</h3>
   <p>Downloads the official netboot kernel/initrd (SHA256-checked), injects the preseed into the initrd, installs to a virtual disk, then boots the installed system:</p>
@@ -174,13 +210,15 @@
   <p>Boot the installed system again (SSH on port 2222): <code>./test-preseed.sh --boot</code></p>
 
   <h3>Use on a real machine</h3>
+  <p id="dvdreal" class="hidden">No network: the preseed has to be on the install medium itself. Inject it into the DVD ISO (steps just below, with debian-13-amd64-DVD-1.iso instead of the netinst ISO).</p>
+  <div id="netreal">
   <pre>python3 -m http.server 8000 # in the folder holding preseed.cfg</pre>
   <p>Then, in the netinst ISO menu: <em>Advanced options → Automated install</em>, or press <kbd>e</kbd> / <kbd>Tab</kbd> and append to the kernel line:</p>
   <pre id="bootline"></pre>
-  <p class="tip" tabindex="0">ⓘ <u>Inject the preseed into a Debian ISO</u> (USB stick, no HTTP server, air-gapped)
+  </div>
+  <p class="tip" tabindex="0"><u>Inject the preseed into a Debian ISO</u> (USB stick, no HTTP server, air-gapped)
     <span class="tipbox" role="tooltip">
-      <span class="tipline">The preseed is appended to the installer's initrd: it is read right at boot, with no network. Works with the netinst ISO as well as the DVD. Required package:</span>
-      <code>xorriso</code> (+ <code>cpio</code>, <code>gzip</code>).
+      <span class="tipline">The preseed is appended to the installer's initrd: it is read right at boot, with no network. Works with the netinst ISO as well as the DVD. Required packages: xorriso, cpio, gzip.</span>
       <span class="tipline">1. Extract both initrds (text and graphical installer):</span>
       <code class="cmd">xorriso -osirrox on -indev debian-13-amd64-netinst.iso -extract /install.amd/initrd.gz initrd.gz -extract /install.amd/gtk/initrd.gz initrd-gtk.gz
 chmod u+w initrd.gz initrd-gtk.gz</code>

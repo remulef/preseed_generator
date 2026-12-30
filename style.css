@@ -3,11 +3,8 @@ body { font-family: sans-serif; max-width: 1400px; margin: 1em auto; padding: 0 
 fieldset { margin-bottom: 1em; }
 label { display: block; margin: .4em 0; }
 input[type=text], input[type=password], select, textarea { width: 100%; box-sizing: border-box; }
-textarea#out { height: 70vh; font-family: monospace; font-size: 12px; }
-pre { background: #eee; padding: .5em; white-space: pre-wrap; word-break: break-all; }
-#warnings { color: #a00; }
-.hidden { display: none; }
-textarea#paste { width: 100%; font-family: monospace; }
+pre { background: #eee; padding: .5em; white-space: pre; overflow-x: auto; }   /* commands stay whole, to copy */
+.hidden { display: none !important; }   /* wins over .row, .box… */
 #langbox { float: right; }
 /* CSS-only tooltip (the CSP forbids inline scripts): hover or keyboard focus. */
 .tip { position: relative; cursor: help; }
@@ -16,3 +13,78 @@ textarea#paste { width: 100%; font-family: monospace; }
 .tip:hover .tipbox, .tip:focus-within .tipbox { display: block; }
 .tipline { display: block; margin: .6em 0 .2em; }
 .tipbox .cmd { display: block; background: #eee; padding: .4em; white-space: pre-wrap; word-break: break-all; user-select: all; }
+/* Basic / advanced mode: advanced fields are hidden but keep their values. */
+body.basic .adv { display: none; }
+#modebar { display: flex; flex-wrap: wrap; gap: .5em 1em; align-items: center; margin-bottom: 1em; }
+#modebar label { white-space: nowrap; }
+#restored { flex-basis: 100%; color: #555; }
+#modebar label { display: inline-block; margin: 0; }
+#advchanged { color: #a60; }
+/* Fields side by side (username next to its password). */
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 0 1em; }
+.box { border-left: 3px solid #ccc; padding-left: .6em; margin: .6em 0; }
+.box small, fieldset > small { display: block; }
+.fieldname { display: block; margin: .4em 0 .2em; }
+/* Chip picker (packages, extra locales). */
+.chips { display: flex; flex-wrap: wrap; gap: .3em; align-items: center; border: 1px solid #999; padding: .3em; min-height: 2em; cursor: text; }
+.chips:focus-within { outline: 2px solid #4a7ac7; }
+.chip { display: inline-flex; align-items: center; gap: .2em; background: #e4ecf7; border: 1px solid #9bb3d6; border-radius: 1em; padding: .05em .3em .05em .6em; font-family: monospace; }
+.chip button { border: 0; background: none; cursor: pointer; padding: 0 .2em; font-size: .9em; }
+.chip.bad { background: #fbe3e3; border-color: #d99; }
+.chips input { flex: 1; min-width: 10em; border: 0; outline: 0; width: auto; }
+#pkgsuggest { margin: .3em 0; }
+#pkgsuggest button { font-family: monospace; font-size: .85em; margin: .1em; border: 1px dashed #999; background: #fafafa; border-radius: 1em; cursor: pointer; }
+.chiperr { color: #a00; }
+/* Form messages: in the single list (click shows the field) and next to the field. */
+.fieldwarn { display: block; color: #a00; }
+.fieldwarn.lv-warn { color: #8a5a00; }
+#lint li[data-field] { cursor: pointer; }
+#lint li[data-field]:hover { text-decoration: underline; }
+/* File picker with a translatable label (the native button follows the browser language). */
+.filebtn { display: inline-block; border: 1px solid #888; border-radius: 3px; padding: .2em .6em; background: #f3f3f3; cursor: pointer; }
+.filebtn input { display: none; }
+.pwrow { display: flex; gap: .3em; }
+.pwrow input { flex: 1; min-width: 0; }
+.pwrow button { white-space: nowrap; }
+input.mono { font-family: monospace; }
+/* Message levels: a coloured marker instead of an icon. */
+#lint ul, #lintPaste ul { list-style: none; padding-left: 1.2em; }
+#lint li, #lintPaste li { position: relative; margin: .2em 0; }
+#lint li::before, #lintPaste li::before { content: ''; position: absolute; left: -1.1em; top: .4em;
+  width: .6em; height: .6em; border-radius: 50%; background: #999; }
+li.lv-error::before { background: #c00 !important; }
+li.lv-warn::before { background: #e0a000 !important; }
+li.lv-info::before { background: #4a7ac7 !important; }
+li.lv-todo::before { background: none !important; border: 2px solid #777; box-sizing: border-box; }
+span.lv-warn { color: #8a5a00; } .lv-error { color: #a00; } .lv-ok { color: #070; } .lv-todo { color: #555; }
+#lint li.lv-error, #lintPaste li.lv-error { color: inherit; }
+/* Preseed text with line numbers: the gutter scrolls with the textarea. */
+.numbered { display: flex; border: 1px solid #999; position: relative; padding-left: 3em; }
+.numbered .gutter, .numbered textarea { margin: 0; padding: 4px; border: 0; font: 12px/1.4 monospace; }
+/* Out of the flow: the textarea alone sets the height, the gutter only follows it. */
+.numbered .gutter { position: absolute; left: 0; top: 0; bottom: 0; width: 3em; background: #f2f2f2; color: #888;
+  text-align: right; overflow: hidden; user-select: none; white-space: pre; box-sizing: border-box; }
+.numbered textarea { flex: 1; width: auto; white-space: pre; resize: vertical; outline: 0; }
+textarea#out { height: 70vh; }
+#lint li[data-line], #lintPaste li[data-line] { cursor: pointer; }
+#lint li[data-line]:hover, #lintPaste li[data-line]:hover { text-decoration: underline; }
+.hlband { position: absolute; left: 0; right: 0; background: rgba(255, 200, 0, .35); border-left: 3px solid #e0a000; pointer-events: none; }
+/* The right column (checks, preseed) stays in view while the form scrolls. */
+.cols > div:last-child { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; }
+/* "Check an existing preseed": folded, the generated preseed comes first. */
+#checkexisting > summary { cursor: pointer; }
+#checkexisting > summary h3 { display: inline; }
+/* Phones and narrow windows: one column, the preseed after the form. */
+@media (max-width: 800px) {
+  .cols, .row { grid-template-columns: 1fr; }
+  .cols > div:last-child { position: static; max-height: none; overflow: visible; }
+  textarea#out { height: 50vh; }
+}
+#reset { margin-left: 1em; }
+/* A grid column must not grow to its widest <pre>: the <pre> scrolls instead. */
+.cols > div { min-width: 0; }
+/* Wrapped preseed: numbers and the line band would no longer match the lines. */
+.numbered.wrapped { padding-left: 0; }
+.numbered.wrapped .gutter, .numbered.wrapped .hlband { display: none; }
+.numbered.wrapped textarea { white-space: pre-wrap; overflow-wrap: anywhere; }
+label.inline { display: inline; margin-left: 1em; }

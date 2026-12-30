@@ -7,7 +7,7 @@ F=0
 check() { if [[ $2 == "$3" ]]; then echo "  ✔ $1"; else echo "  ✘ $1 (expected $3, got $2)"; F=1; fi; }
 code() { curl -s --max-time 5 -o /dev/null -w '%{http_code}' --path-as-is "$@"; }
 
-for p in / /app.js /i18n.js /style.css /lint.js /schema.js /sha512crypt.js /test-preseed.sh; do check "GET $p" "$(code "$U$p")" 200; done
+for p in / /app.js /i18n.js /style.css /lint.js /schema.js /packages.js /sha512crypt.js /test-preseed.sh; do check "GET $p" "$(code "$U$p")" 200; done
 for p in /tests/run.sh /tools/build-schema.py /README.md /deploy/Caddyfile /.git/config /caddy \
          /etc/caddy/Caddyfile /../../etc/passwd /%2e%2e/%2e%2e/etc/passwd; do
   check "GET $p refused" "$(code "$U$p")" 404

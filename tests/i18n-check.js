@@ -45,6 +45,8 @@ for (const m of body.matchAll(/<(\/?)([a-z0-9]+)([^>]*)>([^<]*)/gi)) {
   if (mode() === 'code') { if (Object.prototype.hasOwnProperty.call(FR, s)) used.add(s); continue; }
   if (s && !neutral(s)) use('index.html', s);
 }
+// Translated aria-label attributes (data-i18n-aria).
+for (const [, l] of fs.readFileSync('index.html', 'utf8').matchAll(/aria-label="([^"]+)" data-i18n-aria/g)) use('index.html', l);
 
 const orphans = Object.keys(FR).filter(k => !used.has(k) && /[A-Za-z]{2}/.test(k) && k !== 'Debian 13 (trixie) preseed generator');
 missing.forEach(x => console.log('no French for  ' + x));

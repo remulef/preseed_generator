@@ -37,7 +37,7 @@ jobs:
         run: tests/run.sh ${{ matrix.test }}
       - name: Logs and screenshots (installs)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.test }}
           path: |
@@ -74,7 +74,7 @@ jobs:
         run: UEFI=${{ matrix.uefi }} tests/iso-test.sh "$NETINST"
       - name: Logs and screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: iso-uefi-${{ matrix.uefi }}
           path: |
